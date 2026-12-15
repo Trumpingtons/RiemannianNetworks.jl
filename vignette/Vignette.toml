@@ -1,0 +1,13 @@
+# The vignette of RiemannianNetworks.jl, shown in Package Vignettes once the package is installed.
+article = ""
+author = "Antonio Saragga Seabra"
+citation = ""
+description = "Layers of neural networks for data and weights on Riemannian manifolds, for Lux.jl: SPD networks (SPDNet) of covariance matrices, with BiMap on the Stiefel manifold and ReEig, LogEig and PowEig, whose eigenvalue functions have a gradient rule for Enzyme and Mooncake; dense layers with orthonormal weights; hyperbolic networks in the Poincare ball (hyperbolic dense layers and HGCN's graph convolutions) and embeddings on the hyperboloid; and Riemannian Adam, a rule of Optimisers.jl for any manifold of Manifolds.jl, each gradient checked against central differences with Enzyme and Mooncake"
+license = "MIT"
+method = "Neural networks on Riemannian manifolds"
+package = "RiemannianNetworks"
+repository = "https://github.com/Trumpingtons/RiemannianNetworks.jl"
+source = "RiemannianNetworks.tex"
+title = "RiemannianNetworks: neural networks on Riemannian manifolds in Julia"
+topic = "Neural Network Architectures"
+version = "0.1.0"

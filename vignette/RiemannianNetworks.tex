@@ -1,0 +1,217 @@
+% Pollis Domain Packages: RiemannianNetworks.jl
+% Compile from this folder with: julia -e 'using PollisTeX; display(compile("RiemannianNetworks.tex"))'
+% The values of How it was checked were measured on 15 December 2026, with Julia 1.13.4 on an Apple M4.
+\input{vignette_style}
+
+% A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
+\renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
+\renewcommand{\vignettedate}{15 December 2026}
+\renewcommand{\vignettelicense}{MIT}
+\fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
+\renewcommand{\nmhead}[3]{%
+  \renewcommand{\nmtheme}{#1}%
+  \thispagestyle{fancy}%
+  \begin{minipage}[c]{13mm}\pollislogo{11mm}\end{minipage}%
+  \begin{minipage}[c]{\dimexpr\linewidth-13mm\relax}
+    {\color{navy}\Large\bfseries Pollis}\enspace{\color{soft}Domain Packages}\hfill
+    {\color{deepamber}\small\bfseries\MakeUppercase{#1}}
+  \end{minipage}\par\vspace{7mm}
+  {\raggedright\color{navy}\fontsize{22}{26}\selectfont\bfseries #2\par}\vspace{4pt}
+  {\color{soft}\large #3}\par\vspace{5mm}}
+\renewcommand{\factsheet}[4]{%
+  \begin{tcolorbox}[enhanced, colback=pale, colframe=pale, boxrule=0pt, sharp corners,
+    left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small]
+  \begin{tabularx}{\linewidth}{@{}>{\leavevmode\bfseries\color{navy}}p{27mm}>{\leavevmode}X@{}}
+  Purpose & #1\\
+  Layers & #2\\
+  Package & #3\\
+  Checked & #4
+  \end{tabularx}
+  \end{tcolorbox}}
+\renewcommand{\nmcredit}{%
+  \par\vfill
+  \begin{minipage}[b]{0.78\linewidth}\footnotesize\color{soft}
+  Package written and checked with Claude Code (Anthropic) in Pollis.\par
+  \textcopyright\ 2026 \vignetteauthor\enspace·\enspace Licensed under \vignettelicense\enspace·\enspace\vignettedate
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.18\linewidth}\raggedleft\pollislogo{9mm}\par\vspace{2pt}{\footnotesize contact@pollis.org}\end{minipage}}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+\emergencystretch=3em
+
+\nmhead{Neural Network Architectures}
+  {RiemannianNetworks: neural networks on Riemannian manifolds in Julia}
+  {Layers for data and weights on curved spaces, for Lux.jl, differentiated by Enzyme.jl or Mooncake.jl, and trained
+   by Riemannian Adam on the manifolds of Manifolds.jl}
+
+\factsheet
+  {To build and train neural networks whose inputs are symmetric positive definite (SPD) matrices, such as covariance
+   matrices, whose weights must stay orthonormal, or whose points live in hyperbolic space, where trees and
+   hierarchies fit in few dimensions.}
+  {SPD networks (SPDNet): \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{PowEig}, \fn{SPDFlatten}. Orthonormal weights:
+   \fn{OrthDense}. Hyperbolic networks: \fn{HypDense}, \fn{HypActivation}, \fn{HypGraphConv}, and points on the
+   hyperboloid, \fn{HyperbolicEmbedding}. Training: \fn{RiemannianAdam} and \fn{riemannian\_setup}.}
+  {\package{RiemannianNetworks}{https://github.com/Trumpingtons/RiemannianNetworks.jl}, MIT. Layers of LuxCore.jl;
+   gradients by Enzyme.jl, with a rule of its own for functions of eigenvalues, or by Mooncake.jl through an
+   extension; manifolds, Riemannian gradients, retractions and transports from Manifolds.jl, ManifoldsBase.jl and
+   ManifoldDiff.jl; the optimiser a rule of Optimisers.jl.}
+  {Every layer's gradient, by Enzyme and by Mooncake, against central differences: within $1.3\times10^{-9}$.
+   Riemannian Adam against minima known in closed form on the Stiefel manifold, the sphere, the rotations, the SPD
+   matrices and the hyperboloid, the weights on their manifold at every step.}
+
+% The Contents on the first page, the text from the second: no blank page in so short a vignette
+\tableofcontents
+\clearpage
+
+\nmsection{What the package does}
+A neural network usually treats its inputs and weights as points of a flat space, $\mathbf{R}^n$, where a straight
+line is the shortest way between two points. Some data do not live there. A covariance matrix is symmetric and
+positive definite: the average of two of them is one, but a step along a straight line can leave the set, and the
+straight-line distance ignores its shape. A tree, a taxonomy or a citation network grows exponentially with its
+depth, and fits with little distortion only in a space whose volume grows as fast, hyperbolic space
+(\nmcite{nickel2017}{Nickel and Kiela, 2017}). And some weights must keep a constraint while they are trained, such as
+orthonormal columns. A Riemannian manifold gives each of these its own geometry: distances along its curves,
+the tangent space at each point, and maps between the two.
+
+The package gives layers for three families of such networks, written for Lux.jl
+(\nmcite{pal2023}{Pal, 2023}), and the optimiser that trains weights on a manifold:
+
+\begin{valuetable}{@{}P{30mm} L P{38mm}@{}}
+Family & Layers & Source \\ \midrule
+SPD matrices & \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{PowEig}, \fn{SPDFlatten}, and \fn{eigmap}, any function of the eigenvalues & \nmcite{huang2017}{Huang and Van Gool (2017)} \\
+Orthonormal weights & \fn{OrthDense}, a dense layer whose weight lies on the Stiefel manifold & \nmcite{arjovsky2016}{Arjovsky et al.\ (2016)}; \nmcite{li2020}{Li et al.\ (2020)} \\
+Hyperbolic space & \fn{HypDense}, \fn{HypActivation}, \fn{ToPoincare}, \fn{FromPoincare}, \fn{HypGraphConv}, \fn{HyperbolicEmbedding} & \nmcite{ganea2018}{Ganea et al.\ (2018)}; \nmcite{chami2019}{Chami et al.\ (2019)}; \nmcite{nickel2018}{Nickel and Kiela (2018)} \\
+Training & \fn{RiemannianAdam}, \fn{riemannian\_setup}, \fn{parameter\_manifolds} & \nmcite{becigneul2019}{B\'ecigneul and Ganea (2019)} \\
+\end{valuetable}
+
+\nmsection{Networks of SPD matrices}
+SPDNet (\nmcite{huang2017}{Huang and Van Gool, 2017}) takes a batch of SPD matrices, an array of size
+$n\times n\times B$, and keeps them SPD through its layers until it maps them to a flat space for a usual classifier.
+\fn{BiMap(n => p)} computes $W^\top X W$, a smaller SPD matrix, with $W$ of $n$ rows and $p\le n$ orthonormal columns:
+a point of the Stiefel manifold $\mathrm{St}(n,p)$. \fn{ReEig} raises the eigenvalues below $\epsilon$ to it, the
+non-linearity of the network, as ReLU is of a dense one. \fn{LogEig} takes the matrix logarithm, which maps the SPD
+matrices onto the symmetric matrices, a flat space where the log-Euclidean distance is the Frobenius one
+(\nmcite{arsigny2007}{Arsigny et al., 2007}). \fn{SPDFlatten} keeps the upper triangle, its off-diagonal entries
+times $\sqrt2$, so that the length of the vector is the Frobenius norm of the matrix.
+
+\textbf{The gradient of a function of the eigenvalues.} \fn{ReEig}, \fn{LogEig} and \fn{PowEig} each apply a function
+$f$ to the eigenvalues: if $X = U\,\mathrm{diag}(\lambda)\,U^\top$, they return $U\,\mathrm{diag}(f(\lambda))\,U^\top$.
+Neither Enzyme nor Mooncake can differentiate LAPACK's eigendecomposition, so the package gives the gradient as a
+rule, by the Daleckii--Krein formula (\nmcite{bhatia1997}{Bhatia, 1997};
+\nmcite{ionescu2015}{Ionescu et al., 2015}): for the gradient $G$ of the output,
+\[
+\bar X = U\big(L \circ U^\top \tfrac12(G+G^\top)\, U\big)U^\top,\qquad
+L_{ij} = \frac{f(\lambda_i)-f(\lambda_j)}{\lambda_i-\lambda_j}\ (\lambda_i\neq\lambda_j),\quad L_{ii} = f'(\lambda_i),
+\]
+with $f'$ also used where two eigenvalues are equal to within $\sqrt{\varepsilon}$. The rule is written once, for
+\fn{eigmap(f, X)}, as an Enzyme rule and as a ChainRules rule, which the Mooncake extension imports.
+
+{\small\begin{verbatim}
+using RiemannianNetworks, Lux, Enzyme, Optimisers, LinearAlgebra, Random
+rng = Xoshiro(1)
+x = cat([(A = randn(rng, Float32, 16, 32); A * transpose(A) / 32 + I) for _ in 1:8]...; dims = 3)
+y = randn(rng, Float32, 2, 8)                # 8 SPD matrices of size 16, and their targets
+model = Chain(BiMap(16 => 8), ReEig(), LogEig(), SPDFlatten(), Dense(36 => 2))
+ps, st = Lux.setup(rng, model)
+state = riemannian_setup(model, ps; eta = 1e-2)
+loss(model, ps, st, x, y) = sum(abs2, first(model(x, ps, st)) .- y)
+dps = Enzyme.make_zero(ps)
+Enzyme.autodiff(Reverse, loss, Active, Const(model), Duplicated(ps, dps), Const(st), Const(x), Const(y))
+Optimisers.update!(state, ps, dps)    # BiMap's weight stays on St(16, 8)
+\end{verbatim}}
+
+\nmsection{Weights on manifolds: Riemannian Adam}
+Gradient descent moves a weight along a straight line, and a weight with orthonormal columns leaves its manifold at
+the first step. Riemannian optimisation (\nmcite{absil2008}{Absil et al., 2008}) takes the Riemannian gradient, the
+part of the gradient tangent to the manifold, steps along it and comes back onto the manifold by a retraction.
+\fn{RiemannianAdam} does so with the moments of Adam (\nmcite{becigneul2019}{B\'ecigneul and Ganea, 2019}):
+\begin{enumerate}
+\item the Riemannian gradient from the Euclidean one, by ManifoldDiff.jl, which also accounts for the metric (on the
+SPD matrices, the affine-invariant one);
+\item its first moment, carried from the old point to the new by a vector transport, as it is a tangent vector;
+\item its second moment, one number for each component of the manifold: the whole matrix on Stiefel or SPD, each
+point on a \fn{PowerManifold}, so that a step is the same whatever the coordinates;
+\item the step taken by the manifold's retraction, and the point brought back onto the manifold, so that rounding
+does not carry it away over thousands of steps.
+\end{enumerate}
+It is a rule of Optimisers.jl, for any manifold of Manifolds.jl (\nmcite{axen2023}{Axen et al., 2023}).
+\fn{riemannian\_setup(model, ps)} gives each weight its rule: \fn{RiemannianAdam} on the manifold its layer names
+(\fn{BiMap}'s and \fn{OrthDense}'s on \fn{Stiefel}, \fn{HyperbolicEmbedding}'s on a power of \fn{Hyperbolic}), Adam
+on the others. Any weight can be put on another manifold with its keyword \fn{manifolds}.
+
+\nmsection{Hyperbolic networks}
+In the Poincaré ball of curvature $-c$, the vectors of norm below $1/\sqrt c$, the distance grows without bound
+towards the edge, and a tree spreads out with little distortion. The package's maps of the ball are written without
+mutation, so that Enzyme and Mooncake differentiate them: Möbius addition $x\oplus_c y$
+(\nmcite{ungar2009}{Ungar, 2009}), the exponential and logarithmic maps at a point and at the origin, and the
+distance. \fn{HypDense} is the hyperbolic dense layer of \nmcite{ganea2018}{Ganea et al.\ (2018)}, the Möbius product of
+its weight and each point, Möbius-added to its bias; \fn{HypActivation} applies a function in the tangent space at
+the origin; \fn{HypGraphConv} is a layer of HGCN (\nmcite{chami2019}{Chami et al., 2019}), which averages each node's
+neighbours in the tangent space. \fn{HyperbolicEmbedding} keeps $n$ points on the hyperboloid, the model of hyperbolic
+space in which \nmcite{nickel2018}{Nickel and Kiela (2018)} found training more stable, as Manifolds.jl's
+\fn{PowerManifold(Hyperbolic(d), n)}; \fn{to\_poincare} draws them in the ball.
+
+\nmsection{How it was checked}
+Measured on 15 December 2026, with Julia 1.13.4, Enzyme 0.13.223, Mooncake 0.5.75, Lux 1.33.0 and Manifolds 0.11.39,
+in Float64. \textbf{Gradients}: the directional derivative along five random directions, against central
+differences with a step of $10^{-6}$; the largest relative error.
+\begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{14mm} >{\raggedleft\arraybackslash}p{16mm} >{\raggedleft\arraybackslash}p{18mm}@{}}
+Gradient of & Values & Enzyme & Mooncake \\ \midrule
+\fn{eigmap}: rectification, logarithm, power $\tfrac12$, exponential (input; the largest of the four) & 144 & $9.4\times10^{-10}$ & $9.4\times10^{-10}$ \\
+SPDNet: \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{SPDFlatten}, \fn{Dense} (weights) & 46 & $1.3\times10^{-9}$ & $1.3\times10^{-9}$ \\
+\fn{OrthDense}, \fn{Dense} (weights) & 38 & $1.8\times10^{-10}$ & $1.8\times10^{-10}$ \\
+\fn{HypDense}, \fn{HypActivation}, \fn{HypDense} (weights) & 23 & $3.5\times10^{-10}$ & $3.5\times10^{-10}$ \\
+Two \fn{HypGraphConv} (weights) & 14 & $2.6\times10^{-10}$ & $2.6\times10^{-10}$ \\
+\end{valuetable}
+
+\textbf{Distances}: \fn{lorentz\_distance} and \fn{poincare\_distance} against Manifolds.jl's \fn{distance} on
+\fn{Hyperbolic(2)}, on 20 pairs of points: within $1.6\times10^{-15}$ and $1.3\times10^{-15}$.
+
+\textbf{Riemannian Adam}, from a random point, 600 steps at each of the rates 0.05, 0.005 and 0.0005, to minima
+known in closed form:
+\begin{valuetable}{@{}P{55mm} L L@{}}
+Manifold & Problem & Result \\ \midrule
+\fn{Stiefel(8, 3)} & The three leading eigenvectors of an SPD matrix & Trace 5.0765553 against the sum of the three largest eigenvalues, 5.0765854; $\lVert W^\top W - I\rVert = 5.2\times10^{-16}$ \\
+\fn{Sphere(4)} & The leading eigenvector & 2.7559816276, the largest eigenvalue to all ten decimals \\
+\fn{Rotations(3)} & The rotation nearest a matrix & $1.3\times10^{-14}$ from the answer of the SVD; $\det R = 1$ \\
+\fn{SymmetricPositiveDefinite(3)} & The Riemannian mean of four matrices & The sum of the logarithms to them $5.6\times10^{-13}$; at Manifolds.jl's \fn{mean()}, an approximation by geodesic interpolation by default, 0.098, 0.023 away \\
+\fn{PowerManifold(Hyperbolic(2), 5)} & Five points, each to its target & Within $1.7\times10^{-4}$, on the hyperboloid \\
+\end{valuetable}
+
+\textbf{A tree in hyperbolic space}: \fn{HyperbolicEmbedding} of a tree of ten nodes (a root, three children, six
+grandchildren) in two dimensions, trained for 500 steps on the loss of \nmcite{nickel2017}{Nickel and Kiela (2017)}:
+the loss fell from 17.51 to 0.48; the edges are 4.05 long on average, the nodes not joined 11.62 apart; in the
+Poincaré ball, the root lies 0.10 from the origin, the children 0.97 and the grandchildren 1.00, a hierarchy from the
+centre outwards.
+
+\textbf{What the checks do not cover}: the layers' results on published data sets, such as the
+electroencephalography (EEG) and action recognition data of \nmcite{huang2017}{Huang and Van Gool (2017)} or the
+citation networks of \nmcite{chami2019}{Chami et al.\ (2019)}; and Float32, Lux's default, in which the eigenvalue
+rule's threshold between equal and distinct eigenvalues is coarser. Later releases add layers on the sphere and the
+rotations, products of manifolds, and flows on manifolds.
+
+\nmbackmatter
+\nmbacksection{References}
+{\footnotesize\raggedright\setlength{\parskip}{1pt}
+\nmref{absil2008}{Absil, P.-A., Mahony, R. and Sepulchre, R. (2008). \emph{Optimization Algorithms on Matrix Manifolds}. Princeton University Press. \nmdoi{10.1515/9781400830244}}
+\nmref{arjovsky2016}{Arjovsky, M., Shah, A. and Bengio, Y. (2016). Unitary evolution recurrent neural networks. \emph{Proceedings of the 33rd International Conference on Machine Learning (ICML 2016)}. arXiv:1511.06464. \nmdoi{10.48550/arXiv.1511.06464}}
+\nmref{arsigny2007}{Arsigny, V., Fillard, P., Pennec, X. and Ayache, N. (2007). Geometric means in a novel vector space structure on symmetric positive-definite matrices. \emph{SIAM Journal on Matrix Analysis and Applications}, 29(1), 328--347. \nmdoi{10.1137/050637996}}
+\nmref{axen2023}{Axen, S. D., Baran, M., Bergmann, R. and Rzecki, K. (2023). Manifolds.jl: an extensible Julia framework for data analysis on manifolds. \emph{ACM Transactions on Mathematical Software}, 49(4), 1--23. \nmdoi{10.1145/3618296}}
+\nmref{becigneul2019}{Bécigneul, G. and Ganea, O.-E. (2019). Riemannian adaptive optimization methods. \emph{International Conference on Learning Representations (ICLR 2019)}. arXiv:1810.00760. \nmdoi{10.48550/arXiv.1810.00760}}
+\nmref{bhatia1997}{Bhatia, R. (1997). \emph{Matrix Analysis}. Graduate Texts in Mathematics 169. Springer. \nmdoi{10.1007/978-1-4612-0653-8}}
+\nmref{chami2019}{Chami, I., Ying, R., Ré, C. and Leskovec, J. (2019). Hyperbolic graph convolutional neural networks. \emph{Advances in Neural Information Processing Systems 32 (NeurIPS 2019)}. arXiv:1910.12933. \nmdoi{10.48550/arXiv.1910.12933}}
+\nmref{ganea2018}{Ganea, O.-E., Bécigneul, G. and Hofmann, T. (2018). Hyperbolic neural networks. \emph{Advances in Neural Information Processing Systems 31 (NeurIPS 2018)}. arXiv:1805.09112. \nmdoi{10.48550/arXiv.1805.09112}}
+\nmref{huang2017}{Huang, Z. and Van Gool, L. (2017). A Riemannian network for SPD matrix learning. \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 31(1). \nmdoi{10.1609/aaai.v31i1.10866}}
+\nmref{ionescu2015}{Ionescu, C., Vantzos, O. and Sminchisescu, C. (2015). Matrix backpropagation for deep networks with structured layers. \emph{2015 IEEE International Conference on Computer Vision (ICCV)}, 2965--2973. \nmdoi{10.1109/ICCV.2015.339}}
+\nmref{li2020}{Li, J., Fuxin, L. and Todorovic, S. (2020). Efficient Riemannian optimization on the Stiefel manifold via the Cayley transform. \emph{International Conference on Learning Representations (ICLR 2020)}. arXiv:2002.01113. \nmdoi{10.48550/arXiv.2002.01113}}
+\nmref{nickel2017}{Nickel, M. and Kiela, D. (2017). Poincaré embeddings for learning hierarchical representations. \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}. arXiv:1705.08039. \nmdoi{10.48550/arXiv.1705.08039}}
+\nmref{nickel2018}{Nickel, M. and Kiela, D. (2018). Learning continuous hierarchies in the Lorentz model of hyperbolic geometry. \emph{Proceedings of the 35th International Conference on Machine Learning (ICML 2018)}. arXiv:1806.03417. \nmdoi{10.48550/arXiv.1806.03417}}
+\nmref{pal2023}{Pal, A. (2023). Lux: explicit parameterization of deep neural networks in Julia. Software, Zenodo. \nmdoi{10.5281/zenodo.7808903}}
+\nmref{ungar2009}{Ungar, A. A. (2009). \emph{A Gyrovector Space Approach to Hyperbolic Geometry}. Synthesis Lectures on Mathematics and Statistics. Springer. \nmdoi{10.1007/978-3-031-02396-5}}
+}
+
+\nmcredit
+\end{document}

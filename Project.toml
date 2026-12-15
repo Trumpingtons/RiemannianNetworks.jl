@@ -1,0 +1,45 @@
+name = "RiemannianNetworks"
+uuid = "3b174ef1-21d5-4269-9092-d07d806dd024"
+version = "0.1.0"
+authors = ["Antonio Saragga Seabra"]
+
+[deps]
+ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+EnzymeCore = "f151be2c-9106-41f4-ab19-57ee4f262869"
+Functors = "d9f16b24-f501-4c13-a1f2-28368ffc5196"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+LuxCore = "bb33d45b-7691-41d6-9220-0943567d0623"
+ManifoldDiff = "af67fdf4-a580-4b9f-bbec-742ef357defd"
+Manifolds = "1cead3c2-87b3-11e9-0ccd-23c62b72b94e"
+ManifoldsBase = "3362f125-f0bb-47a3-aa74-596ffd7ef2fb"
+Optimisers = "3bd65402-5787-11e9-1adc-39752487f4e2"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[weakdeps]
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+
+[extensions]
+RiemannianNetworksMooncakeExt = "Mooncake"
+
+[compat]
+ChainRulesCore = "1"
+EnzymeCore = "0.8"
+Functors = "0.5"
+LinearAlgebra = "1"
+LuxCore = "1"
+ManifoldDiff = "0.4"
+Manifolds = "0.11"
+ManifoldsBase = "2"
+Mooncake = "0.5"
+Optimisers = "0.4"
+Random = "1"
+julia = "1.10"
+
+[extras]
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
+Lux = "b2108857-7c20-44ae-9111-449ecde12c47"
+Mooncake = "da2b9cff-9c12-43a0-ae48-6db2b0edb7d6"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Enzyme", "Lux", "Mooncake", "Test"]
