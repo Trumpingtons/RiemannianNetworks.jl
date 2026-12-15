@@ -5,6 +5,8 @@ Layers of neural networks whose data or weights lie on Riemannian manifolds, for
 - **SPD matrices** (covariance matrices): `BiMap`, `ReEig`, `LogEig`, `PowEig`, `SPDFlatten`, as in SPDNet.
 - **Orthonormal weights**: `OrthDense`, on the Stiefel manifold.
 - **Hyperbolic networks**: `HypDense`, `HypActivation`, `HypGraphConv` in the Poincaré ball, and `HyperbolicEmbedding` on the hyperboloid.
+- **Spheres**: `ToSphere`, `sphere_distance`, `CosineDense`, whose weights are unit vectors, and `SphereEmbedding`.
+- **Rotations, SO(3)**: `ToRotation` (a rotation from six numbers), `RotationLayer`, `rotation_angle`, and Vector Neurons, `VNLinear`, `VNReLU` and `VNInvariant`, which turn with a point cloud.
 - **Training**: `RiemannianAdam`, a rule of Optimisers.jl for any manifold of Manifolds.jl, and `riemannian_setup`.
 
 ```julia

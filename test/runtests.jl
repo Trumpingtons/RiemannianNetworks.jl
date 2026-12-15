@@ -262,4 +262,154 @@ end
 		D = [only(lorentz_distance(ps.weight[:, [a]], ps.weight[:, [b]])) for a in 1:n, b in 1:n]
 		@test maximum(D[a, b] for (a, b) in edges) < sum(D[.!joined .& .!I(n)]) / count(.!joined .& .!I(n))
 	end
+
+	@testset "Sphere: ToSphere and sphere_distance" begin
+		x = randn(rng, 4, 5)
+		s, _ = ToSphere()(x, (;), (;))
+		@test all(isapprox.(sum(abs2, s; dims = 1), 1; atol = 1e-14))
+		y = first(ToSphere()(randn(rng, 4, 5), (;), (;)))
+		# far apart, nearly the same and nearly opposite, against acos of the normalised points in BigFloat
+		near = first(ToSphere()(s .+ 1e-7 .* randn(rng, 4, 5), (;), (;)))
+		opposite = first(ToSphere()(-s .+ 1e-7 .* randn(rng, 4, 5), (;), (;)))
+		reference(a, b) = [Float64(acos(clamp(dot(normalize(big.(a[:, j])), normalize(big.(b[:, j]))), -1, 1))) for j in axes(a, 2)]
+		@test vec(sphere_distance(s, y)) ≈ reference(s, y) rtol = 1e-12
+		@test vec(sphere_distance(s, near)) ≈ reference(s, near) rtol = 1e-6
+		@test vec(sphere_distance(s, opposite)) ≈ reference(s, opposite) rtol = 1e-12
+		@test vec(sphere_distance(s, y)) ≈ [distance(Sphere(3), s[:, j], y[:, j]) for j in 1:5] rtol = 1e-10
+		W = randn(rng, 1, 5)
+		loss(x) = sum(W .* sphere_distance(first(ToSphere()(x, (;), (;))), y))
+		v = randn(rng, size(x))
+		reference_derivative = central(loss, x, v)
+		@test relative(dot(enzyme_gradient(loss, x), v), reference_derivative) < 1e-6
+		@test relative(dot(mooncake_gradient(loss, x), v), reference_derivative) < 1e-6
+		# where the two points meet, the gradient is finite
+		@test all(isfinite, enzyme_gradient(z -> sum(sphere_distance(z, s)), s))
+	end
+
+	@testset "CosineDense: the gradient and Riemannian Adam" begin
+		layer = CosineDense(5 => 3; scale = 4, eltype = Float64)
+		ps, st = Lux.setup(rng, layer)
+		@test is_point(PowerManifold(Sphere(4), 3), ps.weight; atol = 1e-12)
+		x = randn(rng, 5, 8)
+		out, _ = layer(x, ps, st)
+		@test out[2, 3] ≈ 4 * dot(ps.weight[:, 2], x[:, 3]) / norm(x[:, 3])
+		e, m = check_model(Chain(Dense(5 => 5, tanh), layer, WrappedFunction(y -> (y,))), x, randn(rng, 3, 8))
+		@test e < 1e-6
+		@test m < 1e-6
+		# each weight to the direction of its class's mean, the minimum of the sum of minus the cosines
+		labels = rand(rng, 1:3, 60)
+		centres = randn(rng, 5, 3)
+		data = centres[:, labels] .+ 0.3 .* randn(rng, 5, 60)
+		target = Float64.(labels .== transpose(1:3))
+		lossfn(ps) = -sum(transpose(target) .* first(layer(data, ps, st)))
+		state = riemannian_setup(layer, ps; eta = 0.05)
+		@test state.weight.rule isa RiemannianAdam{<:PowerManifold}
+		for _ in 1:400
+			dps = Enzyme.make_zero(ps)
+			Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+			Optimisers.update!(state, ps, dps)
+		end
+		@test is_point(PowerManifold(Sphere(4), 3), ps.weight; atol = 1e-8)
+		unit = data ./ sqrt.(sum(abs2, data; dims = 1))
+		best = reduce(hcat, [normalize(vec(sum(unit[:, labels .== k]; dims = 2))) for k in 1:3])
+		@test ps.weight ≈ best atol = 1e-4
+	end
+
+	@testset "SphereEmbedding: each point to its target" begin
+		layer = SphereEmbedding(6, 2)
+		ps, st = Lux.setup(rng, layer)
+		ps = Lux.f64(ps)
+		targets = first(ToSphere()(randn(rng, 3, 6), (;), (;)))
+		lossfn(ps) = sum(abs2, sphere_distance(first(layer(1:6, ps, st)), targets))
+		state = riemannian_setup(layer, ps; eta = 0.05)
+		@test state.weight.rule isa RiemannianAdam{<:PowerManifold}
+		for _ in 1:600
+			dps = Enzyme.make_zero(ps)
+			Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+			Optimisers.update!(state, ps, dps)
+		end
+		@test is_point(PowerManifold(Sphere(2), 6), ps.weight; atol = 1e-8)
+		@test ps.weight ≈ targets atol = 1e-4
+	end
+
+	@testset "Rotations: exp, log and angle" begin
+		cross_matrix(w) = [0 -w[3] w[2]; w[3] 0 -w[1]; -w[2] w[1] 0]
+		for w in (randn(rng, 3), 1e-5 .* randn(rng, 3), 3.0 .* normalize(randn(rng, 3)))
+			R = rotation_exp(w)
+			@test R ≈ exp(cross_matrix(w)) rtol = 1e-12
+			@test is_point(Rotations(3), R; atol = 1e-12)
+			@test rotation_log(R) ≈ w rtol = 1e-8
+		end
+		R1, R2 = rand(rng, Rotations(3)), rand(rng, Rotations(3))
+		@test rotation_angle(R1, R2) ≈ acos((tr(transpose(R1) * R2) - 1) / 2) rtol = 1e-12
+		@test rotation_angle(R1, R1 * rotation_exp([0, 0, 1e-7])) ≈ 1e-7 rtol = 1e-6
+		@test rotation_angle(cat(R1, R2; dims = 3), cat(R2, R2; dims = 3)) ≈ [rotation_angle(R1, R2), 0] atol = 1e-12
+		w = randn(rng, 3)
+		v = randn(rng, 3)
+		loss(w) = rotation_angle(rotation_exp(w), R2) + sum(R1 .* rotation_exp(w))
+		reference = central(loss, w, v)
+		@test relative(dot(enzyme_gradient(loss, w), v), reference) < 1e-6
+		@test relative(dot(mooncake_gradient(loss, w), v), reference) < 1e-6
+		small(w) = sum(R1 .* rotation_exp(w))
+		w0 = 1e-6 .* randn(rng, 3)
+		@test relative(dot(enzyme_gradient(small, w0), v), central(small, w0, v; h = 1e-9)) < 1e-6
+		@test all(isfinite, enzyme_gradient(R -> rotation_angle(R, R1), copy(R1)))
+	end
+
+	@testset "ToRotation: rotations from six numbers, the gradient" begin
+		x = randn(rng, 6, 5)
+		R, _ = ToRotation()(x, (;), (;))
+		@test all(is_point(Rotations(3), R[:, :, j]; atol = 1e-12) for j in 1:5)
+		@test R[:, 1, 2] ≈ normalize(x[1:3, 2])
+		targets = cat([rand(rng, Rotations(3)) for _ in 1:5]...; dims = 3)
+		loss(x) = sum(rotation_angle(first(ToRotation()(x, (;), (;))), targets))
+		v = randn(rng, size(x))
+		reference = central(loss, x, v)
+		@test relative(dot(enzyme_gradient(loss, x), v), reference) < 1e-6
+		@test relative(dot(mooncake_gradient(loss, x), v), reference) < 1e-6
+	end
+
+	@testset "RotationLayer: aligning a point cloud" begin
+		layer = RotationLayer(; eltype = Float64)
+		ps, st = Lux.setup(rng, layer)
+		@test is_point(Rotations(3), ps.weight; atol = 1e-12)
+		points = randn(rng, 3, 20)
+		R0 = rand(rng, Rotations(3))
+		target = R0 * points
+		lossfn(ps) = sum(abs2, first(layer(points, ps, st)) .- target)
+		state = riemannian_setup(layer, ps; eta = 0.05)
+		@test state.weight.rule isa RiemannianAdam{<:Rotations}
+		for _ in 1:600
+			dps = Enzyme.make_zero(ps)
+			Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+			Optimisers.update!(state, ps, dps)
+		end
+		@test is_point(Rotations(3), ps.weight; atol = 1e-8)
+		@test ps.weight ≈ R0 atol = 1e-5
+	end
+
+	@testset "Vector Neurons: equivariance, invariance and the gradient" begin
+		equivariant = Chain(VNLinear(2 => 4; eltype = Float64), VNReLU(4; eltype = Float64), VNLinear(4 => 4; eltype = Float64),
+			VNReLU(4; negative_slope = 0.2, shared = true, eltype = Float64))
+		invariant = Chain(equivariant, VNInvariant(4; eltype = Float64))
+		# two vectors at each point: its position from the centroid and its offset to the next point
+		cloud = randn(rng, 3, 10)
+		centred = cloud .- sum(cloud; dims = 2) ./ 10
+		points = permutedims(cat(centred, circshift(cloud, (0, -1)) .- cloud; dims = 3), (3, 1, 2))
+		R = rand(rng, Rotations(3))
+		turn(x) = reshape(reshape(permutedims(x, (2, 1, 3)), 3, :) |> y -> R * y, 3, size(x, 1), size(x, 3)) |> y -> permutedims(y, (2, 1, 3))
+		ps, st = Lux.setup(rng, invariant)
+		ps = Lux.f64(ps)
+		e, _ = equivariant(points, ps.layer_1, st.layer_1)
+		@test first(equivariant(turn(points), ps.layer_1, st.layer_1)) ≈ turn(e) rtol = 1e-12
+		f, _ = invariant(points, ps, st)
+		@test size(f) == (4, 3, 10)
+		@test first(invariant(turn(points), ps, st)) ≈ f rtol = 1e-10
+		# a batch of clouds in a fourth dimension gives the clouds' outputs
+		two = cat(points, turn(points); dims = 4)
+		@test first(invariant(two, ps, st))[:, :, :, 2] ≈ f rtol = 1e-10
+		e, m = check_model(Chain(invariant, WrappedFunction(y -> (y,))), points, randn(rng, 4, 3, 10))
+		@test e < 1e-6
+		@test m < 1e-6
+	end
 end

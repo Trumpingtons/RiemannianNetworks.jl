@@ -13,6 +13,11 @@ Manifolds.jl.
   [`lorentz_distance`](@ref), [`to_poincare`](@ref).
 - The Poincare ball: [`mobius_add`](@ref), [`expmap`](@ref), [`expmap0`](@ref), [`logmap0`](@ref),
   [`conformal_factor`](@ref), [`project_to_ball`](@ref).
+- Spheres: [`ToSphere`](@ref), [`sphere_distance`](@ref), [`CosineDense`](@ref), whose weights are unit vectors, and
+  [`SphereEmbedding`](@ref).
+- Rotations, SO(3): [`rotation_exp`](@ref), [`rotation_log`](@ref), [`rotation_angle`](@ref), [`ToRotation`](@ref),
+  [`RotationLayer`](@ref), and Vector Neurons, which turn with their input: [`VNLinear`](@ref), [`VNReLU`](@ref),
+  [`VNInvariant`](@ref).
 - Training: [`RiemannianAdam`](@ref), [`riemannian_setup`](@ref), [`parameter_manifolds`](@ref), for weights on any
   manifold of Manifolds.jl (Stiefel, Grassmann, SymmetricPositiveDefinite, Sphere, Rotations, Hyperbolic, and their
   powers).
@@ -28,7 +33,7 @@ using Functors
 using LuxCore
 using Optimisers
 using ManifoldDiff
-using Manifolds: Stiefel, Euclidean, SymmetricPositiveDefinite, Hyperbolic, PowerManifold
+using Manifolds: Stiefel, Euclidean, SymmetricPositiveDefinite, Hyperbolic, Sphere, Rotations, PowerManifold
 using ManifoldsBase: AbstractManifold, AbstractPowerManifold, get_iterator, retract, vector_transport_to, project,
 	default_retraction_method, default_vector_transport_method
 
@@ -37,6 +42,8 @@ include("spectral.jl")
 include("spd_layers.jl")
 include("stiefel_layers.jl")
 include("hyperbolic_layers.jl")
+include("sphere_layers.jl")
+include("rotation_layers.jl")
 include("optimisers.jl")
 
 export mobius_add, expmap, expmap0, logmap0, conformal_factor, project_to_ball
@@ -45,6 +52,8 @@ export BiMap, ReEig, LogEig, PowEig, SPDFlatten
 export OrthDense
 export mobius_matvec, HypDense, HypActivation, ToPoincare, FromPoincare, HypGraphConv, poincare_distance
 export HyperbolicEmbedding, lorentz_distance, to_poincare
+export ToSphere, sphere_distance, CosineDense, SphereEmbedding
+export rotation_exp, rotation_log, rotation_angle, ToRotation, RotationLayer, VNLinear, VNReLU, VNInvariant
 export RiemannianAdam, riemannian_setup, parameter_manifolds
 
 end

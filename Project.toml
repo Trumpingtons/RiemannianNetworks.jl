@@ -1,6 +1,6 @@
 name = "RiemannianNetworks"
 uuid = "3b174ef1-21d5-4269-9092-d07d806dd024"
-version = "0.1.1"
+version = "0.1.2"
 authors = ["Antonio Saragga Seabra"]
 
 [deps]
