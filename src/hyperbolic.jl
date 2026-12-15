@@ -63,6 +63,7 @@ end
 Each column of `x` brought inside the Poincare ball, at most `(1 - 1e-5) / sqrt(c)` from the origin.
 """
 function project_to_ball(x, c)
-	limit = (1 - 1e-5) / sqrt(c)
+	T = real(eltype(x))
+	limit = (1 - T(1e-5)) / sqrt(T(c))
 	return x .* min.(1, limit ./ columnwise_norm(x))
 end
