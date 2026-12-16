@@ -1,40 +1,18 @@
 % Pollis Domain Packages: RiemannianNetworks.jl
 % Compile from this folder with: julia -e 'using PollisTeX; display(compile("RiemannianNetworks.tex"))'
 % The values of How it was checked were measured on 15 and 16 December 2026, with Julia 1.13.4 on an Apple M4.
-\input{vignette_style}
+\documentclass{pollis}
+\title{RiemannianNetworks: neural networks on Riemannian manifolds in Julia}
+\subtitle{Layers for data and weights on curved spaces, for Lux.jl, differentiated by Enzyme.jl or Mooncake.jl, and trained
+   by Riemannian Adam on the manifolds of Manifolds.jl}
+\kicker{Neural Network Architectures}
+\series{Domain Packages}
+\author{2026 Antonio Saragga Seabra}
+\date{16 December 2026}
+\license{MIT}
+\contact{contact@pollis.org}
+\credit{Package written and checked with Claude Code (Anthropic) in Pollis.}
 
-% A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
-\renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{16 December 2026}
-\renewcommand{\vignettelicense}{MIT}
-\fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
-\renewcommand{\nmhead}[3]{%
-  \renewcommand{\nmtheme}{#1}%
-  \thispagestyle{fancy}%
-  \begin{minipage}[c]{13mm}\pollislogo{11mm}\end{minipage}%
-  \begin{minipage}[c]{\dimexpr\linewidth-13mm\relax}
-    {\color{navy}\Large\bfseries Pollis}\enspace{\color{soft}Domain Packages}\hfill
-    {\color{deepamber}\small\bfseries\MakeUppercase{#1}}
-  \end{minipage}\par\vspace{7mm}
-  {\raggedright\color{navy}\fontsize{22}{26}\selectfont\bfseries #2\par}\vspace{4pt}
-  {\color{soft}\large #3}\par\vspace{5mm}}
-\renewcommand{\factsheet}[4]{%
-  \begin{tcolorbox}[enhanced, colback=pale, colframe=pale, boxrule=0pt, sharp corners,
-    left=7pt, right=7pt, top=5pt, bottom=5pt, fontupper=\small]
-  \begin{tabularx}{\linewidth}{@{}>{\leavevmode\bfseries\color{navy}}p{27mm}>{\leavevmode}X@{}}
-  Purpose & #1\\
-  Layers & #2\\
-  Package & #3\\
-  Checked & #4
-  \end{tabularx}
-  \end{tcolorbox}}
-\renewcommand{\nmcredit}{%
-  \par\vfill
-  \begin{minipage}[b]{0.78\linewidth}\footnotesize\color{soft}
-  Package written and checked with Claude Code (Anthropic) in Pollis.\par
-  \textcopyright\ 2026 \vignetteauthor\enspace·\enspace Licensed under \vignettelicense\enspace·\enspace\vignettedate
-  \end{minipage}\hfill
-  \begin{minipage}[b]{0.18\linewidth}\raggedleft\pollislogo{9mm}\par\vspace{2pt}{\footnotesize contact@pollis.org}\end{minipage}}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
@@ -42,37 +20,35 @@
 \begin{document}
 \emergencystretch=3em
 
-\nmhead{Neural Network Architectures}
-  {RiemannianNetworks: neural networks on Riemannian manifolds in Julia}
-  {Layers for data and weights on curved spaces, for Lux.jl, differentiated by Enzyme.jl or Mooncake.jl, and trained
-   by Riemannian Adam on the manifolds of Manifolds.jl}
+\maketitle
 
-\factsheet
-  {To build and train neural networks whose inputs are symmetric positive definite (SPD) matrices, such as covariance
-   matrices, whose weights must stay orthonormal, whose points live in hyperbolic space, where trees and
-   hierarchies fit in few dimensions, whose features or weights are unit vectors on a sphere, or whose outputs are
-   rotations or rigid motions, turn with a point cloud or a system of particles, lie in products of curved spaces, or
-   are drawn from distributions on the sphere, the rotations or the torus.}
-  {SPD networks (SPDNet): \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{PowEig}, \fn{SPDFlatten}. Orthonormal weights:
-   \fn{OrthDense}. Hyperbolic networks: \fn{HypDense}, \fn{HypActivation}, \fn{HypGraphConv}, and points on the
-   hyperboloid, \fn{HyperbolicEmbedding}. Spheres: \fn{ToSphere}, \fn{CosineDense}, \fn{SphereEmbedding}. Rotations:
-   \fn{ToRotation}, \fn{RotationLayer}, and Vector Neurons, \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant}. Rigid motions:
-   \fn{ToPose}, \fn{RigidMotionLayer}, \fn{EGNNConv}. Products: \fn{ProductEmbedding}. Flows: \fn{flow\_path},
-   \fn{flow\_sample}. Training: \fn{RiemannianAdam} and \fn{riemannian\_setup}.}
-  {\package{RiemannianNetworks}{https://github.com/Trumpingtons/RiemannianNetworks.jl}, MIT. Layers of LuxCore.jl;
-   gradients by Enzyme.jl, with a rule of its own for functions of eigenvalues, or by Mooncake.jl through an
-   extension; manifolds, Riemannian gradients, retractions and transports from Manifolds.jl, ManifoldsBase.jl and
-   ManifoldDiff.jl; the optimiser a rule of Optimisers.jl.}
-  {Every layer's gradient, by Enzyme and by Mooncake, against central differences: within $1.7\times10^{-8}$.
-   Vector Neurons rotate with their input to within $2\times10^{-16}$, \fn{EGNNConv} moves with it to
-   $2.0\times10^{-15}$. Riemannian Adam against minima known in closed form on the Stiefel manifold, the sphere, the rotations, the SPD
-   matrices and the hyperboloid, the weights on their manifold at every step.}
+\begin{factsheet}
+\fact{Purpose}{To build and train neural networks whose inputs are symmetric positive definite (SPD) matrices, such as covariance
+  matrices, whose weights must stay orthonormal, whose points live in hyperbolic space, where trees and
+  hierarchies fit in few dimensions, whose features or weights are unit vectors on a sphere, or whose outputs are
+  rotations or rigid motions, turn with a point cloud or a system of particles, lie in products of curved spaces, or
+  are drawn from distributions on the sphere, the rotations or the torus.}
+\fact{Layers}{SPD networks (SPDNet): \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{PowEig}, \fn{SPDFlatten}. Orthonormal weights:
+  \fn{OrthDense}. Hyperbolic networks: \fn{HypDense}, \fn{HypActivation}, \fn{HypGraphConv}, and points on the
+  hyperboloid, \fn{HyperbolicEmbedding}. Spheres: \fn{ToSphere}, \fn{CosineDense}, \fn{SphereEmbedding}. Rotations:
+  \fn{ToRotation}, \fn{RotationLayer}, and Vector Neurons, \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant}. Rigid motions:
+  \fn{ToPose}, \fn{RigidMotionLayer}, \fn{EGNNConv}. Products: \fn{ProductEmbedding}. Flows: \fn{flow\_path},
+  \fn{flow\_sample}. Training: \fn{RiemannianAdam} and \fn{riemannian\_setup}.}
+\fact{Package}{\package{RiemannianNetworks}{https://github.com/Trumpingtons/RiemannianNetworks.jl}, MIT. Layers of LuxCore.jl;
+  gradients by Enzyme.jl, with a rule of its own for functions of eigenvalues, or by Mooncake.jl through an
+  extension; manifolds, Riemannian gradients, retractions and transports from Manifolds.jl, ManifoldsBase.jl and
+  ManifoldDiff.jl; the optimiser a rule of Optimisers.jl.}
+\fact{Checked}{Every layer's gradient, by Enzyme and by Mooncake, against central differences: within $1.7\times10^{-8}$.
+  Vector Neurons rotate with their input to within $2\times10^{-16}$, \fn{EGNNConv} moves with it to
+  $2.0\times10^{-15}$. Riemannian Adam against minima known in closed form on the Stiefel manifold, the sphere, the rotations, the SPD
+  matrices and the hyperboloid, the weights on their manifold at every step.}
+\end{factsheet}
 
 % The Contents on the first page, the text from the second: no blank page in so short a vignette
 \tableofcontents
 \clearpage
 
-\nmsection{What the package does}
+\section{What the package does}
 A neural network usually treats its inputs and weights as points of a flat space, $\mathbf{R}^n$, where a straight
 line is the shortest way between two points. Some data do not live there. A covariance matrix is symmetric and
 positive definite: the average of two of them is one, but a step along a straight line can leave the set, and the
@@ -102,7 +78,7 @@ Flows on manifolds & \fn{uniform\_points}, \fn{flow\_path}, \fn{flow\_features},
 Training & \fn{RiemannianAdam}, \fn{riemannian\_setup}, \fn{parameter\_manifolds} & \nmcite{becigneul2019}{B\'ecigneul and Ganea (2019)} \\
 \end{valuetable}
 
-\nmsection{Networks of SPD matrices}
+\section{Networks of SPD matrices}
 SPDNet (\nmcite{huang2017}{Huang and Van Gool, 2017}) takes a batch of SPD matrices, an array of size
 $n\times n\times B$, and keeps them SPD through its layers until it maps them to a flat space for a usual classifier.
 \fn{BiMap(n => p)} computes $W^\top X W$, a smaller SPD matrix, with $W$ of $n$ rows and $p\le n$ orthonormal columns:
@@ -138,7 +114,7 @@ Enzyme.autodiff(Reverse, loss, Active, Const(model), Duplicated(ps, dps), Const(
 Optimisers.update!(state, ps, dps)    # BiMap's weight stays on St(16, 8)
 \end{verbatim}}
 
-\nmsection{Weights on manifolds: Riemannian Adam}
+\section{Weights on manifolds: Riemannian Adam}
 Gradient descent moves a weight along a straight line, and a weight with orthonormal columns leaves its manifold at
 the first step. Riemannian optimisation (\nmcite{absil2008}{Absil et al., 2008}) takes the Riemannian gradient, the
 part of the gradient tangent to the manifold, steps along it and comes back onto the manifold by a retraction.
@@ -158,7 +134,7 @@ It is a rule of Optimisers.jl, for any manifold of Manifolds.jl (\nmcite{axen202
 \fn{CosineDense}'s and \fn{SphereEmbedding}'s on a power of \fn{Sphere}, \fn{ProductEmbedding}'s on both,
 \fn{RotationLayer}'s and \fn{RigidMotionLayer}'s rotations on \fn{Rotations}), Adam on the others. Any weight can be put on another manifold with its keyword \fn{manifolds}.
 
-\nmsection{Hyperbolic networks}
+\section{Hyperbolic networks}
 In the Poincaré ball of curvature $-c$, the vectors of norm below $1/\sqrt c$, the distance grows without bound
 towards the edge, and a tree spreads out with little distortion. The package's maps of the ball are written without
 mutation, so that Enzyme and Mooncake differentiate them: Möbius addition $x\oplus_c y$
@@ -170,7 +146,7 @@ neighbours in the tangent space. \fn{HyperbolicEmbedding} keeps $n$ points on th
 space in which \nmcite{nickel2018}{Nickel and Kiela (2018)} found training more stable, as Manifolds.jl's
 \fn{PowerManifold(Hyperbolic(d), n)}; \fn{to\_poincare} draws them in the ball.
 
-\nmsection{Spheres}
+\section{Spheres}
 A unit vector is a point of a sphere, and two of them are compared by the angle between them. \fn{ToSphere} divides
 each column by its length. \fn{CosineDense(in => out; scale)} gives the cosines between the input and each of its
 \fn{out} weights, times \fn{scale}: the normalised softmax classifier of \nmcite{wang2017}{Wang et al.\ (2017)}, whose
@@ -183,7 +159,7 @@ distance, written as $2\arctan(\lVert x-y\rVert, \lVert x+y\rVert)$: accurate fo
 points nearly opposite, where $\arccos$ of the inner product is not, with a gradient that stays finite where the two
 points meet.
 
-\nmsection{Rotations and Vector Neurons}
+\section{Rotations and Vector Neurons}
 A rotation of space is a $3\times3$ orthogonal matrix of determinant one, a point of SO(3), Manifolds.jl's
 \fn{Rotations(3)}. \fn{rotation\_exp(w)} is the rotation of angle $\lVert w\rVert$ about $w$, by Rodrigues' formula,
 from its series near the identity; \fn{rotation\_log} goes back; \fn{rotation\_angle(R1, R2)}, the angle of
@@ -216,7 +192,7 @@ ps, st = Lux.setup(rng, model)
 first(model(x, ps, st))     # the same scores for the cloud in any orientation
 \end{verbatim}}
 
-\nmsection{Rigid motions and equivariant graph networks}
+\section{Rigid motions and equivariant graph networks}
 A rigid motion turns space by a rotation $R$ and moves it by a translation $p$; the rigid motions form SE(3), a
 manifold of dimension six, written as $4\times4$ matrices $P = \left[\begin{smallmatrix}R & p\\ 0 & 1\end{smallmatrix}\right]$.
 \fn{pose\_exp(xi)} gives the motion of six numbers $\xi = (w, v)$, reached by moving along them for a unit of time
@@ -250,7 +226,7 @@ ps, st = Lux.setup(rng, model)
 first(model((h = h, x = x, v = v), ps, st)).x   # 3 x 5 x 8: turns, mirrors and moves with x
 \end{verbatim}}
 
-\nmsection{Products of manifolds}
+\section{Products of manifolds}
 A product of manifolds has a point of each factor, and the square of its distance is the sum of the squares of the
 factors' distances. \fn{ProductEmbedding(n; hyperbolic, spherical, euclidean)} keeps $n$ points in the product of a
 hyperbolic space (on the hyperboloid), a sphere and a flat space of the dimensions given, 0 leaving a factor out:
@@ -268,7 +244,7 @@ $A$, as \nmcite{gu2019}{Gu et al.\ (2019)} do: for a node $m$, two of its neighb
 averaged over $b$, $c$ and $a$: 0 for a straight line in a flat space, by the parallelogram law, below 0 where the
 graph branches, above 0 around cycles.
 
-\nmsection{Flows on manifolds}
+\section{Flows on manifolds}
 Flow matching (\nmcite{lipman2023}{Lipman et al., 2023}) trains a network $u_\theta(x, t)$ to give, at a point $x_t$
 of a path from a point $x_0$ of a simple distribution to a data point $x_1$, the velocity of the path there; points
 drawn from the simple distribution and carried by $u_\theta$ from $t=0$ to 1 are then distributed as the data.
@@ -294,7 +270,7 @@ field(x, s) = first(model(vcat(x, fill(s, 1, size(x, 2))), ps, st))
 samples = flow_sample(field, M, uniform_points(rng, M, 1000); steps = 100)
 \end{verbatim}}
 
-\nmsection{How it was checked}
+\section{How it was checked}
 Measured on 15 December 2026, and on 16 December for the rigid motions, \fn{EGNNConv}, products and flows, with Julia 1.13.4, Enzyme 0.13.223, Mooncake 0.5.75, Lux 1.33.0 and Manifolds 0.11.39,
 in Float64. \textbf{Gradients}: the directional derivative along five random directions, against central
 differences with a step of $10^{-6}$; the largest relative error.
@@ -388,8 +364,8 @@ rule's threshold between equal and distinct eigenvalues is coarser; the point cl
 \nmcite{deng2021}{Deng et al.\ (2021)}, on which Vector Neurons were measured; the molecules of
 \nmcite{garcia2021}{Garcia Satorras et al.\ (2021)}; and the graphs of \nmcite{gu2019}{Gu et al.\ (2019)}.
 
-\nmbackmatter
-\nmbacksection{References}
+\backmatter
+\section{References}
 {\footnotesize\raggedright\setlength{\parskip}{1pt}
 \nmref{absil2008}{Absil, P.-A., Mahony, R. and Sepulchre, R. (2008). \emph{Optimization Algorithms on Matrix Manifolds}. Princeton University Press. \nmdoi{10.1515/9781400830244}}
 \nmref{arjovsky2016}{Arjovsky, M., Shah, A. and Bengio, Y. (2016). Unitary evolution recurrent neural networks. \emph{Proceedings of the 33rd International Conference on Machine Learning (ICML 2016)}. arXiv:1511.06464. \nmdoi{10.48550/arXiv.1511.06464}}
@@ -420,5 +396,5 @@ rule's threshold between equal and distinct eigenvalues is coarser; the point cl
 \nmref{zhou2019}{Zhou, Y., Barnes, C., Lu, J., Yang, J. and Li, H. (2019). On the continuity of rotation representations in neural networks. \emph{2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 5738--5746. \nmdoi{10.1109/CVPR.2019.00589}}
 }
 
-\nmcredit
+\makecredit
 \end{document}
