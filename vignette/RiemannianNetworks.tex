@@ -1,11 +1,11 @@
 % Pollis Domain Packages: RiemannianNetworks.jl
 % Compile from this folder with: julia -e 'using PollisTeX; display(compile("RiemannianNetworks.tex"))'
-% The values of How it was checked were measured on 15 December 2026, with Julia 1.13.4 on an Apple M4.
+% The values of How it was checked were measured on 15 and 16 December 2026, with Julia 1.13.4 on an Apple M4.
 \input{vignette_style}
 
 % A package Pollis needs for a page of its own, not one that reproduces a paper: its own header, key facts and credit
 \renewcommand{\vignetteauthor}{Antonio Saragga Seabra}
-\renewcommand{\vignettedate}{15 December 2026}
+\renewcommand{\vignettedate}{16 December 2026}
 \renewcommand{\vignettelicense}{MIT}
 \fancyfoot[L]{\footnotesize\color{soft}\textbf{Pollis}\enspace Domain Packages\enspace·\enspace\nmtheme}
 \renewcommand{\nmhead}[3]{%
@@ -51,18 +51,21 @@
   {To build and train neural networks whose inputs are symmetric positive definite (SPD) matrices, such as covariance
    matrices, whose weights must stay orthonormal, whose points live in hyperbolic space, where trees and
    hierarchies fit in few dimensions, whose features or weights are unit vectors on a sphere, or whose outputs are
-   rotations or turn with a point cloud.}
+   rotations or rigid motions, turn with a point cloud or a system of particles, lie in products of curved spaces, or
+   are drawn from distributions on the sphere, the rotations or the torus.}
   {SPD networks (SPDNet): \fn{BiMap}, \fn{ReEig}, \fn{LogEig}, \fn{PowEig}, \fn{SPDFlatten}. Orthonormal weights:
    \fn{OrthDense}. Hyperbolic networks: \fn{HypDense}, \fn{HypActivation}, \fn{HypGraphConv}, and points on the
    hyperboloid, \fn{HyperbolicEmbedding}. Spheres: \fn{ToSphere}, \fn{CosineDense}, \fn{SphereEmbedding}. Rotations:
-   \fn{ToRotation}, \fn{RotationLayer}, and Vector Neurons, \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant}. Training:
-   \fn{RiemannianAdam} and \fn{riemannian\_setup}.}
+   \fn{ToRotation}, \fn{RotationLayer}, and Vector Neurons, \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant}. Rigid motions:
+   \fn{ToPose}, \fn{RigidMotionLayer}, \fn{EGNNConv}. Products: \fn{ProductEmbedding}. Flows: \fn{flow\_path},
+   \fn{flow\_sample}. Training: \fn{RiemannianAdam} and \fn{riemannian\_setup}.}
   {\package{RiemannianNetworks}{https://github.com/Trumpingtons/RiemannianNetworks.jl}, MIT. Layers of LuxCore.jl;
    gradients by Enzyme.jl, with a rule of its own for functions of eigenvalues, or by Mooncake.jl through an
    extension; manifolds, Riemannian gradients, retractions and transports from Manifolds.jl, ManifoldsBase.jl and
    ManifoldDiff.jl; the optimiser a rule of Optimisers.jl.}
-  {Every layer's gradient, by Enzyme and by Mooncake, against central differences: within $4.9\times10^{-9}$.
-   Vector Neurons rotate with their input to within $2\times10^{-16}$. Riemannian Adam against minima known in closed form on the Stiefel manifold, the sphere, the rotations, the SPD
+  {Every layer's gradient, by Enzyme and by Mooncake, against central differences: within $1.7\times10^{-8}$.
+   Vector Neurons rotate with their input to within $2\times10^{-16}$, \fn{EGNNConv} moves with it to
+   $2.0\times10^{-15}$. Riemannian Adam against minima known in closed form on the Stiefel manifold, the sphere, the rotations, the SPD
    matrices and the hyperboloid, the weights on their manifold at every step.}
 
 % The Contents on the first page, the text from the second: no blank page in so short a vignette
@@ -76,12 +79,14 @@ positive definite: the average of two of them is one, but a step along a straigh
 straight-line distance ignores its shape. A tree, a taxonomy or a citation network grows exponentially with its
 depth, and fits with little distortion only in a space whose volume grows as fast, hyperbolic space
 (\nmcite{nickel2017}{Nickel and Kiela, 2017}). Normalised embeddings are unit vectors,
-points of a sphere, compared by the angles between them, and the orientation of an object is a rotation.
+points of a sphere, compared by the angles between them; the orientation of an object is a rotation, and its pose a
+rigid motion. A graph may branch in places and close in cycles in others, and directions, orientations and angles
+have distributions on the sphere, the rotations and the torus.
 And some weights must keep a constraint while they are trained, such as
 orthonormal columns. A Riemannian manifold gives each of these its own geometry: distances along its curves,
 the tangent space at each point, and maps between the two.
 
-The package gives layers for five families of such networks, written for Lux.jl
+The package gives layers for eight families of such networks, written for Lux.jl
 (\nmcite{pal2023}{Pal, 2023}), and the optimiser that trains weights on a manifold:
 
 \begin{valuetable}{@{}P{30mm} L P{38mm}@{}}
@@ -91,6 +96,9 @@ Orthonormal weights & \fn{OrthDense}, a dense layer whose weight lies on the Sti
 Hyperbolic space & \fn{HypDense}, \fn{HypActivation}, \fn{ToPoincare}, \fn{FromPoincare}, \fn{HypGraphConv}, \fn{HyperbolicEmbedding} & \nmcite{ganea2018}{Ganea et al.\ (2018)}; \nmcite{chami2019}{Chami et al.\ (2019)}; \nmcite{nickel2018}{Nickel and Kiela (2018)} \\
 Spheres & \fn{ToSphere}, \fn{sphere\_distance}, \fn{CosineDense}, whose weights are unit vectors, \fn{SphereEmbedding} & \nmcite{wang2017}{Wang et al.\ (2017)}; \nmcite{wang2020}{Wang and Isola (2020)} \\
 Rotations, SO(3) & \fn{rotation\_exp}, \fn{rotation\_log}, \fn{rotation\_angle}, \fn{ToRotation}, \fn{RotationLayer}; Vector Neurons: \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant} & \nmcite{zhou2019}{Zhou et al.\ (2019)}; \nmcite{deng2021}{Deng et al.\ (2021)} \\
+Rigid motions, SE(3) & \fn{pose\_exp}, \fn{pose\_log}, \fn{pose\_inverse}, \fn{ToPose}, \fn{RigidMotionLayer}; \fn{EGNNConv}, equivariant under E($n$) & \nmcite{sola2018}{Sol\`a et al.\ (2018)}; \nmcite{garcia2021}{Garcia Satorras et al.\ (2021)} \\
+Products of manifolds & \fn{ProductEmbedding}, \fn{product\_distances}, \fn{product\_curvatures}, \fn{triangle\_curvature} & \nmcite{gu2019}{Gu et al.\ (2019)} \\
+Flows on manifolds & \fn{uniform\_points}, \fn{flow\_path}, \fn{flow\_features}, \fn{tangent\_projection}, \fn{flow\_step}, \fn{flow\_sample} & \nmcite{chen2024}{Chen and Lipman (2024)} \\
 Training & \fn{RiemannianAdam}, \fn{riemannian\_setup}, \fn{parameter\_manifolds} & \nmcite{becigneul2019}{B\'ecigneul and Ganea (2019)} \\
 \end{valuetable}
 
@@ -147,8 +155,8 @@ does not carry it away over thousands of steps.
 It is a rule of Optimisers.jl, for any manifold of Manifolds.jl (\nmcite{axen2023}{Axen et al., 2023}).
 \fn{riemannian\_setup(model, ps)} gives each weight its rule: \fn{RiemannianAdam} on the manifold its layer names
 (\fn{BiMap}'s and \fn{OrthDense}'s on \fn{Stiefel}, \fn{HyperbolicEmbedding}'s on a power of \fn{Hyperbolic},
-\fn{CosineDense}'s and \fn{SphereEmbedding}'s on a power of \fn{Sphere}, \fn{RotationLayer}'s on \fn{Rotations}), Adam
-on the others. Any weight can be put on another manifold with its keyword \fn{manifolds}.
+\fn{CosineDense}'s and \fn{SphereEmbedding}'s on a power of \fn{Sphere}, \fn{ProductEmbedding}'s on both,
+\fn{RotationLayer}'s and \fn{RigidMotionLayer}'s rotations on \fn{Rotations}), Adam on the others. Any weight can be put on another manifold with its keyword \fn{manifolds}.
 
 \nmsection{Hyperbolic networks}
 In the Poincaré ball of curvature $-c$, the vectors of norm below $1/\sqrt c$, the distance grows without bound
@@ -208,8 +216,86 @@ ps, st = Lux.setup(rng, model)
 first(model(x, ps, st))     # the same scores for the cloud in any orientation
 \end{verbatim}}
 
+\nmsection{Rigid motions and equivariant graph networks}
+A rigid motion turns space by a rotation $R$ and moves it by a translation $p$; the rigid motions form SE(3), a
+manifold of dimension six, written as $4\times4$ matrices $P = \left[\begin{smallmatrix}R & p\\ 0 & 1\end{smallmatrix}\right]$.
+\fn{pose\_exp(xi)} gives the motion of six numbers $\xi = (w, v)$, reached by moving along them for a unit of time
+from the identity: $R = \exp(w)$ and $p = Vv$, with $V = I + bK + cK^2$, $K$ the cross-product matrix of $w$,
+$b = (1-\cos t)/t^2$, $c = (t-\sin t)/t^3$ and $t = \lVert w\rVert$ (\nmcite{sola2018}{Sol\`a et al., 2018}).
+\fn{pose\_log} goes back, with $V^{-1} = I - K/2 + eK^2$ and $e = \big(1 - \tfrac t2\cot\tfrac t2\big)/t^2$; near the
+identity $b$, $c$ and $e$ come from their series in $t^2$, where the closed forms lose their digits.
+\fn{pose\_inverse} inverts a motion. \fn{ToPose} makes nine numbers a motion, the rotation from six by Gram--Schmidt as
+\fn{ToRotation} does and the translation from three, so that a network predicts poses of cameras or of robots' hands;
+a pose it gives can then be refined by Gauss--Newton steps in $\xi$, $P \leftarrow \exp(\xi)P$, which stay on SE(3).
+\fn{RigidMotionLayer} holds a rotation, on \fn{Rotations(3)}, and a translation, and \fn{pose\_matrix} gives them as
+one matrix.
+
+\fn{EGNNConv(in => out)} is the E($n$)-equivariant graph convolution of \nmcite{garcia2021}{Garcia Satorras et al.\
+(2021)}. Its input is a named tuple of node features $h$, $F\times n\times B$, and coordinates $x$, $D\times n\times B$,
+with, optionally, velocities $v$ and numbers $e$ on the edges. For each edge, a message
+$m_{ij} = \phi_e(h_i, h_j, \lVert x_i-x_j\rVert^2, e_{ij})$; each node moves by the mean of
+$(x_i - x_j)\,\phi_x(m_{ij})$ over its neighbours, plus $\phi_v(h_i)\,v_i$, and its features become
+$\phi_h(h_i, \sum_j m_{ij})$, plus $h_i$ when \fn{in == out}. Each $\phi$ is a network of two dense layers. Rotating,
+reflecting or translating the coordinates moves the output's coordinates the same way and leaves its features as
+they were. As in the article, every layer is given the initial velocities and passes them on, and an \fn{adjacency}
+restricts the messages to a graph's edges. The flags \fn{velocity} and \fn{edge\_features} are parameters of the
+layer's type, so that the type of its output is known and Enzyme differentiates it without run-time activity.
+
+{\small\begin{verbatim}
+using RiemannianNetworks, Lux, Random
+rng = Xoshiro(1)
+h, x, v = rand(rng, Float32, 1, 5, 8), randn(rng, Float32, 3, 5, 8), randn(rng, Float32, 3, 5, 8)
+model = Chain(EGNNConv(1 => 32; velocity = true), EGNNConv(32 => 32; velocity = true))
+ps, st = Lux.setup(rng, model)
+first(model((h = h, x = x, v = v), ps, st)).x   # 3 x 5 x 8: turns, mirrors and moves with x
+\end{verbatim}}
+
+\nmsection{Products of manifolds}
+A product of manifolds has a point of each factor, and the square of its distance is the sum of the squares of the
+factors' distances. \fn{ProductEmbedding(n; hyperbolic, spherical, euclidean)} keeps $n$ points in the product of a
+hyperbolic space (on the hyperboloid), a sphere and a flat space of the dimensions given, 0 leaving a factor out:
+the embedding of \nmcite{gu2019}{Gu et al.\ (2019)}, in which trees find the hyperbolic factor, cycles the spherical
+one and grids the flat one. With \fn{curvature = true} it learns two scales $s_1, s_2$ that multiply the hyperbolic and
+spherical distances by $e^{s_1}$ and $e^{s_2}$, which gives the factors the curvatures $-e^{-2s_1}$ and $e^{-2s_2}$,
+reported by \fn{product\_curvatures}; \fn{product\_distances} gives each factor's part of a distance. Its points are
+weights on powers of \fn{Hyperbolic} and \fn{Sphere}, which \fn{riemannian\_setup} gives Riemannian Adam; the flat
+points and the scales get Adam. Which factors present and which absent are parameters of the type, again for Enzyme.
+\fn{triangle\_curvature(D, A)} estimates the curvature of a graph at each node from its distances $D$ and adjacency
+$A$, as \nmcite{gu2019}{Gu et al.\ (2019)} do: for a node $m$, two of its neighbours $b, c$ and another node $a$,
+\[
+\xi(m; b, c; a) = \frac{1}{2\,d(a,m)}\Big(d(a,m)^2 + \frac{d(b,c)^2}{4} - \frac{d(a,b)^2 + d(a,c)^2}{2}\Big),
+\]
+averaged over $b$, $c$ and $a$: 0 for a straight line in a flat space, by the parallelogram law, below 0 where the
+graph branches, above 0 around cycles.
+
+\nmsection{Flows on manifolds}
+Flow matching (\nmcite{lipman2023}{Lipman et al., 2023}) trains a network $u_\theta(x, t)$ to give, at a point $x_t$
+of a path from a point $x_0$ of a simple distribution to a data point $x_1$, the velocity of the path there; points
+drawn from the simple distribution and carried by $u_\theta$ from $t=0$ to 1 are then distributed as the data.
+\nmcite{chen2024}{Chen and Lipman (2024)} take the path on a manifold to be the geodesic, with no differential
+equation to solve in training, unlike the continuous flows of \nmcite{mathieu2020}{Mathieu and Nickel (2020)}. The
+package gives the pieces for three manifolds, the sphere \fn{Sphere(2)}, the rotations \fn{Rotations(3)} and the
+torus \fn{Torus(2)}: \fn{uniform\_points}, the starting points; \fn{flow\_path(M, x0, x1, t)}, the points $x_t$ and
+the velocities $u_t$ (the great circle and its tangent; $R_0\exp(t\,w)$ with $w = \log(R_0^\top R_1)$, whose velocity in
+the body's frame is $w$ all along; each angle the shorter way round); \fn{flow\_features}, the coordinates a network
+reads (the vector, the nine entries, or cosines and sines); \fn{tangent\_projection}, which makes a velocity tangent
+to the sphere; \fn{flow\_step}, a step along the exponential map; and \fn{flow\_sample(field, M, x0; steps)}, Euler
+steps from $t=0$ to 1 with the velocities \fn{field(x, t)} gives, which never leave the manifold. The loss is the
+mean squared difference between $u_\theta(x_t, t)$ and $u_t$, and the network is any Lux model.
+
+{\small\begin{verbatim}
+using RiemannianNetworks, Lux, Random
+using Manifolds: Sphere
+rng, M = Xoshiro(1), Sphere(2)
+x0, x1, t = uniform_points(rng, M, 512), data_points, rand(rng, 512)  # data_points: 3 x 512
+xt, ut = flow_path(M, x0, x1, t)      # the targets of the network at (xt, t)
+# after training model on mean(sum(abs2, tangent_projection(M, xt, u) .- ut; dims = 1)):
+field(x, s) = first(model(vcat(x, fill(s, 1, size(x, 2))), ps, st))
+samples = flow_sample(field, M, uniform_points(rng, M, 1000); steps = 100)
+\end{verbatim}}
+
 \nmsection{How it was checked}
-Measured on 15 December 2026, with Julia 1.13.4, Enzyme 0.13.223, Mooncake 0.5.75, Lux 1.33.0 and Manifolds 0.11.39,
+Measured on 15 December 2026, and on 16 December for the rigid motions, \fn{EGNNConv}, products and flows, with Julia 1.13.4, Enzyme 0.13.223, Mooncake 0.5.75, Lux 1.33.0 and Manifolds 0.11.39,
 in Float64. \textbf{Gradients}: the directional derivative along five random directions, against central
 differences with a step of $10^{-6}$; the largest relative error.
 \begin{valuetable}{@{}L >{\raggedleft\arraybackslash}p{14mm} >{\raggedleft\arraybackslash}p{16mm} >{\raggedleft\arraybackslash}p{18mm}@{}}
@@ -225,6 +311,11 @@ Two \fn{HypGraphConv} (weights) & 14 & $2.6\times10^{-10}$ & $2.6\times10^{-10}$
 \fn{ToRotation}, \fn{rotation\_angle} (input) & 30 & $2.5\times10^{-9}$ & $2.5\times10^{-9}$ \\
 \fn{RotationLayer}, \fn{Dense} (weights) & 17 & $2.0\times10^{-10}$ & $2.0\times10^{-10}$ \\
 Vector Neurons: \fn{VNLinear}, \fn{VNReLU}, \fn{VNLinear}, \fn{VNReLU}, \fn{VNInvariant} (weights) & 56 & $2.7\times10^{-9}$ & $2.7\times10^{-9}$ \\
+\fn{pose\_exp} (input) & 6 & $1.7\times10^{-8}$ & $1.7\times10^{-8}$ \\
+\fn{ToPose}, \fn{rotation\_angle} (input) & 45 & $1.5\times10^{-9}$ & $1.5\times10^{-9}$ \\
+\fn{RigidMotionLayer} (weights) & 12 & $1.5\times10^{-8}$ & $1.5\times10^{-8}$ \\
+Two \fn{EGNNConv}, with velocities and numbers on the edges (weights) & 796 & $1.0\times10^{-10}$ & $1.0\times10^{-10}$ \\
+\fn{ProductEmbedding}, $H^2\times S^2\times E^2$, curvatures learnt (weights) & 50 & $4.7\times10^{-11}$ & $4.7\times10^{-11}$ \\
 \end{valuetable}
 
 \textbf{Distances}: \fn{lorentz\_distance} and \fn{poincare\_distance} against Manifolds.jl's \fn{distance} on
@@ -235,10 +326,17 @@ the matrix exponential, 20 vectors: within $6.8\times10^{-16}$, and $2.5\times10
 $10^{-4}$; \fn{rotation\_log} undoes it to $4.6\times10^{-16}$; \fn{rotation\_angle} against $\arccos$ in 256-bit
 arithmetic: within $2.2\times10^{-15}$. \textbf{Vector Neurons}, under 20 random rotations of a cloud of ten points with
 two vectors each: the four equivariant layers rotate with it to within $2.0\times10^{-16}$, relative, and the output of
-\fn{VNInvariant} changes by $7.8\times10^{-16}$.
+\fn{VNInvariant} changes by $7.8\times10^{-16}$. \textbf{Rigid motions}: \fn{pose\_exp} against the matrix exponential of
+$\left[\begin{smallmatrix}K & v\\ 0 & 0\end{smallmatrix}\right]$, 20 random $\xi$: within $8.9\times10^{-16}$, and as close for 20 with $\lVert w\rVert$
+near $10^{-5}$; \fn{pose\_log} undoes it to $6.7\times10^{-16}$, $2.2\times10^{-16}$ near the identity; \fn{pose\_inverse}
+to $6.7\times10^{-16}$. \textbf{\fn{EGNNConv}}, two layers, under 20 random rotations, half with a reflection, and
+translations: the coordinates move with the input to within $2.0\times10^{-15}$ and the features change by
+$9.2\times10^{-16}$, relative. \textbf{\fn{ProductEmbedding}}: the hyperbolic and spherical distances against
+Manifolds.jl's on \fn{Hyperbolic(2)} and \fn{Sphere(2)}, times their scales: within $1.1\times10^{-16}$ and
+$1.3\times10^{-15}$.
 
 \textbf{Riemannian Adam}, from a random point, 600 steps at each of the rates 0.05, 0.005 and 0.0005, to minima
-known in closed form; the layers of the last three rows, trained as a network would be, at the rate 0.05 alone:
+known in closed form; the layers of the last five rows, trained as a network would be, at one rate:
 \begin{valuetable}{@{}P{55mm} L L@{}}
 Manifold & Problem & Result \\ \midrule
 \fn{Stiefel(8, 3)} & The three leading eigenvectors of an SPD matrix & Trace 5.0765553 against the sum of the three largest eigenvalues, 5.0765854; $\lVert W^\top W - I\rVert = 5.2\times10^{-16}$ \\
@@ -249,6 +347,8 @@ Manifold & Problem & Result \\ \midrule
 \fn{CosineDense(5 => 3)}, 400 steps at 0.05 & Each weight to the mean direction of its class & Within $2.0\times10^{-9}$; of length 1 to $1.1\times10^{-16}$ \\
 \fn{SphereEmbedding(6, 2)}, 600 steps at 0.05 & Six points, each to its target & Within $6.3\times10^{-14}$ \\
 \fn{RotationLayer}, 600 steps at 0.05 & A cloud of 20 points onto its rotation, with noise of standard deviation 0.05 & $1.7\times10^{-13}$ from the rotation of \nmcite{kabsch1976}{Kabsch (1976)}; $\det R = 1$ \\
+\fn{RigidMotionLayer}, 1500 steps at 0.05 & A cloud of 20 points onto its rotation and translation & The rotation within $5.0\times10^{-16}$, the translation $2.2\times10^{-16}$; $\det R - 1 = 2.2\times10^{-16}$ \\
+\fn{ProductEmbedding(6)}, $H^2\times S^2\times E^2$, 3000 steps at 0.01 & Eight distances between six points & Loss $2.5\times10^{-32}$; on the hyperboloid and the sphere to $2.2\times10^{-16}$ \\
 \end{valuetable}
 
 \textbf{A tree in hyperbolic space}: \fn{HyperbolicEmbedding} of a tree of ten nodes (a root, three children, six
@@ -257,12 +357,36 @@ the loss fell from 17.51 to 0.48; the edges are 4.05 long on average, the nodes 
 Poincaré ball, the root lies 0.10 from the origin, the children 0.97 and the grandchildren 1.00, a hierarchy from the
 centre outwards.
 
+\textbf{The curvature of graphs}: \fn{triangle\_curvature} gives a binary tree of 15 nodes $-0.333$ on average over
+its 7 inner nodes, 0 at the root; a cycle of 20 nodes $+0.059$ at every node; and the 9 inner nodes of a $5\times5$
+grid $-0.182$, as the distances along a grid are not those of the plane. \textbf{Flows}: on the sphere, the rotations
+and the torus, 20 geodesics of \fn{flow\_path} start at their first points to within $1.1\times10^{-16}$ and end at
+their last to within $5.4\times10^{-15}$; a step of $10^{-6}$ of \fn{flow\_step} along the velocity lands on the
+path to within $1.3\times10^{-9}$ of the step; and \fn{flow\_sample}, with the field that leads to one point, brings
+20 points there in 50 steps to within $3.1\times10^{-15}$.
+
+\textbf{Examples}, the tabs of Pollis's panels, each with a fixed seed. A graph that is a binary tree of 15 nodes
+in one direction and a ring of 12 in the other, 180 nodes, embedded in four dimensions for 1500 steps: a distortion of
+0.099 in $H^2\times S^2$, whose curvatures came to $-0.24$ and $+0.13$, against 0.113 in $S^4$, 0.119 in $E^4$, 0.120
+in $H^4$ and 0.120 in $H^2\times E^2$. A flow on the sphere of the 3,729 earthquakes of magnitude 6 or more of 2000
+to 2024 (\nmcite{usgs2017}{U.S. Geological Survey, 2017}), 5000 steps on four in five of them: the others lie 235 km
+from the nearest of as many samples, against 390 km from uniform points and 262 km from the samples of the same
+network trained in flat space along straight lines. A flow on SO(3) of orientations known up to the 12 symmetries of
+a tetrahedron: 85.2\% of the samples within 15 degrees of a symmetric orientation, against 2.7\% for the flow in the
+space of matrices. A flow on the torus of torsion angles simulated in three regions of shares 55, 35 and 10\%: samples
+in shares of 55.0, 36.4 and 8.6\%. A network ending in \fn{ToPose}, reading the camera's pose from 12 markers in
+3000 photographs with noise of 2 pixels: 2.02 degrees and 40 cm off on the 500 test photographs, 0.94 degrees and
+8 cm after Gauss--Newton steps on SE(3). Four \fn{EGNNConv} layers of 32 channels predicting where 5 charged
+particles will be after 1000 steps: a mean squared error of 0.046 on 500 test systems, the same when they are
+turned, against 0.398 for a dense network on the same inputs and 0.247 for moving each particle at its starting
+velocity.
+
 \textbf{What the checks do not cover}: the layers' results on published data sets, such as the
 electroencephalography (EEG) and action recognition data of \nmcite{huang2017}{Huang and Van Gool (2017)} or the
-citation networks of \nmcite{chami2019}{Chami et al.\ (2019)}; and Float32, Lux's default, in which the eigenvalue
-rule's threshold between equal and distinct eigenvalues is coarser; and the point clouds of
-\nmcite{deng2021}{Deng et al.\ (2021)}, on which Vector Neurons were measured. Later releases add products of manifolds
-and flows on manifolds.
+citation networks of \nmcite{chami2019}{Chami et al.\ (2019)}; Float32, Lux's default, in which the eigenvalue
+rule's threshold between equal and distinct eigenvalues is coarser; the point clouds of
+\nmcite{deng2021}{Deng et al.\ (2021)}, on which Vector Neurons were measured; the molecules of
+\nmcite{garcia2021}{Garcia Satorras et al.\ (2021)}; and the graphs of \nmcite{gu2019}{Gu et al.\ (2019)}.
 
 \nmbackmatter
 \nmbacksection{References}
@@ -274,16 +398,23 @@ and flows on manifolds.
 \nmref{becigneul2019}{Bécigneul, G. and Ganea, O.-E. (2019). Riemannian adaptive optimization methods. \emph{International Conference on Learning Representations (ICLR 2019)}. arXiv:1810.00760. \nmdoi{10.48550/arXiv.1810.00760}}
 \nmref{bhatia1997}{Bhatia, R. (1997). \emph{Matrix Analysis}. Graduate Texts in Mathematics 169. Springer. \nmdoi{10.1007/978-1-4612-0653-8}}
 \nmref{chami2019}{Chami, I., Ying, R., Ré, C. and Leskovec, J. (2019). Hyperbolic graph convolutional neural networks. \emph{Advances in Neural Information Processing Systems 32 (NeurIPS 2019)}. arXiv:1910.12933. \nmdoi{10.48550/arXiv.1910.12933}}
+\nmref{chen2024}{Chen, R. T. Q. and Lipman, Y. (2024). Flow matching on general geometries. \emph{International Conference on Learning Representations (ICLR 2024)}. arXiv:2302.03660. \nmdoi{10.48550/arXiv.2302.03660}}
 \nmref{deng2021}{Deng, C., Litany, O., Duan, Y., Poulenard, A., Tagliasacchi, A. and Guibas, L. J. (2021). Vector Neurons: a general framework for SO(3)-equivariant networks. \emph{2021 IEEE/CVF International Conference on Computer Vision (ICCV)}, 12180--12189. \nmdoi{10.1109/ICCV48922.2021.01198}}
 \nmref{ganea2018}{Ganea, O.-E., Bécigneul, G. and Hofmann, T. (2018). Hyperbolic neural networks. \emph{Advances in Neural Information Processing Systems 31 (NeurIPS 2018)}. arXiv:1805.09112. \nmdoi{10.48550/arXiv.1805.09112}}
+\nmref{garcia2021}{Garcia Satorras, V., Hoogeboom, E. and Welling, M. (2021). E($n$) equivariant graph neural networks. \emph{Proceedings of the 38th International Conference on Machine Learning (ICML 2021)}, 9323--9332. arXiv:2102.09844. \nmdoi{10.48550/arXiv.2102.09844}}
+\nmref{gu2019}{Gu, A., Sala, F., Gunel, B. and Ré, C. (2019). Learning mixed-curvature representations in product spaces. \emph{International Conference on Learning Representations (ICLR 2019)}. \url{https://openreview.net/forum?id=HJxeWnCcF7}}
 \nmref{huang2017}{Huang, Z. and Van Gool, L. (2017). A Riemannian network for SPD matrix learning. \emph{Proceedings of the AAAI Conference on Artificial Intelligence}, 31(1). \nmdoi{10.1609/aaai.v31i1.10866}}
 \nmref{ionescu2015}{Ionescu, C., Vantzos, O. and Sminchisescu, C. (2015). Matrix backpropagation for deep networks with structured layers. \emph{2015 IEEE International Conference on Computer Vision (ICCV)}, 2965--2973. \nmdoi{10.1109/ICCV.2015.339}}
 \nmref{kabsch1976}{Kabsch, W. (1976). A solution for the best rotation to relate two sets of vectors. \emph{Acta Crystallographica Section A}, 32(5), 922--923. \nmdoi{10.1107/S0567739476001873}}
 \nmref{li2020}{Li, J., Fuxin, L. and Todorovic, S. (2020). Efficient Riemannian optimization on the Stiefel manifold via the Cayley transform. \emph{International Conference on Learning Representations (ICLR 2020)}. arXiv:2002.01113. \nmdoi{10.48550/arXiv.2002.01113}}
+\nmref{lipman2023}{Lipman, Y., Chen, R. T. Q., Ben-Hamu, H., Nickel, M. and Le, M. (2023). Flow matching for generative modeling. \emph{International Conference on Learning Representations (ICLR 2023)}. arXiv:2210.02747. \nmdoi{10.48550/arXiv.2210.02747}}
+\nmref{mathieu2020}{Mathieu, E. and Nickel, M. (2020). Riemannian continuous normalizing flows. \emph{Advances in Neural Information Processing Systems 33 (NeurIPS 2020)}, 2503--2515. arXiv:2006.10605. \nmdoi{10.48550/arXiv.2006.10605}}
 \nmref{nickel2017}{Nickel, M. and Kiela, D. (2017). Poincaré embeddings for learning hierarchical representations. \emph{Advances in Neural Information Processing Systems 30 (NIPS 2017)}. arXiv:1705.08039. \nmdoi{10.48550/arXiv.1705.08039}}
 \nmref{nickel2018}{Nickel, M. and Kiela, D. (2018). Learning continuous hierarchies in the Lorentz model of hyperbolic geometry. \emph{Proceedings of the 35th International Conference on Machine Learning (ICML 2018)}. arXiv:1806.03417. \nmdoi{10.48550/arXiv.1806.03417}}
 \nmref{pal2023}{Pal, A. (2023). Lux: explicit parameterization of deep neural networks in Julia. Software, Zenodo. \nmdoi{10.5281/zenodo.7808903}}
+\nmref{sola2018}{Solà, J., Deray, J. and Atchuthan, D. (2018). A micro Lie theory for state estimation in robotics. arXiv:1812.01537. \nmdoi{10.48550/arXiv.1812.01537}}
 \nmref{ungar2009}{Ungar, A. A. (2009). \emph{A Gyrovector Space Approach to Hyperbolic Geometry}. Synthesis Lectures on Mathematics and Statistics. Springer. \nmdoi{10.1007/978-3-031-02396-5}}
+\nmref{usgs2017}{U.S. Geological Survey (2017). Advanced National Seismic System (ANSS) Comprehensive Catalog. U.S. Geological Survey. \nmdoi{10.5066/F7MS3QZH}}
 \nmref{wang2017}{Wang, F., Xiang, X., Cheng, J. and Yuille, A. L. (2017). NormFace: L2 hypersphere embedding for face verification. \emph{Proceedings of the 25th ACM International Conference on Multimedia}, 1041--1049. \nmdoi{10.1145/3123266.3123359}}
 \nmref{wang2020}{Wang, T. and Isola, P. (2020). Understanding contrastive representation learning through alignment and uniformity on the hypersphere. \emph{Proceedings of the 37th International Conference on Machine Learning (ICML 2020)}. arXiv:2005.10242. \nmdoi{10.48550/arXiv.2005.10242}}
 \nmref{zhou2019}{Zhou, Y., Barnes, C., Lu, J., Yang, J. and Li, H. (2019). On the continuity of rotation representations in neural networks. \emph{2019 IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, 5738--5746. \nmdoi{10.1109/CVPR.2019.00589}}

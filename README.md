@@ -7,6 +7,9 @@ Layers of neural networks whose data or weights lie on Riemannian manifolds, for
 - **Hyperbolic networks**: `HypDense`, `HypActivation`, `HypGraphConv` in the Poincaré ball, and `HyperbolicEmbedding` on the hyperboloid.
 - **Spheres**: `ToSphere`, `sphere_distance`, `CosineDense`, whose weights are unit vectors, and `SphereEmbedding`.
 - **Rotations, SO(3)**: `ToRotation` (a rotation from six numbers), `RotationLayer`, `rotation_angle`, and Vector Neurons, `VNLinear`, `VNReLU` and `VNInvariant`, which turn with a point cloud.
+- **Rigid motions, SE(3)**: `pose_exp`, `pose_log`, `ToPose`, `RigidMotionLayer`, and `EGNNConv`, an E(n)-equivariant graph convolution.
+- **Products of manifolds**: `ProductEmbedding`, each factor learning its curvature, and `triangle_curvature` of a graph.
+- **Flows on manifolds**: Riemannian flow matching on the sphere, the rotations and the torus, `flow_path` and `flow_sample`.
 - **Training**: `RiemannianAdam`, a rule of Optimisers.jl for any manifold of Manifolds.jl, and `riemannian_setup`.
 
 ```julia

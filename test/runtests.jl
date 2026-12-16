@@ -13,9 +13,10 @@ symmetric_direction(n, B) = (V = randn(rng, n, n, B); V .+ permutedims(V, (2, 1,
 central(f, x, v; h = 1e-6) = (f(x .+ h .* v) - f(x .- h .* v)) / (2h)
 relative(a, b) = abs(a - b) / max(abs(b), 1e-10)
 
-function enzyme_gradient(f, x)
+# Constants of the loss are passed as Const arguments: captured in a closure, they can need runtime activity
+function enzyme_gradient(f, x, args...)
 	dx = zero(x)
-	Enzyme.autodiff(Reverse, Const(f), Active, Duplicated(copy(x), dx))
+	Enzyme.autodiff(Reverse, Const(f), Active, Duplicated(copy(x), dx), map(Const, args)...)
 	return dx
 end
 function mooncake_gradient(f, x)
@@ -174,9 +175,10 @@ end
 	function check_model(model, input, out)
 		ps, st = Lux.setup(rng, model)
 		ps = Lux.f64(ps)
-		lossfn(ps) = sum(out .* first(first(model(input, ps, st))))
+		loss_of(ps, input, out) = sum(out .* first(first(model(input, ps, st))))
+		lossfn(ps) = loss_of(ps, input, out)
 		dps = Enzyme.make_zero(ps)
-		Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+		Enzyme.autodiff(Reverse, Const(loss_of), Active, Duplicated(ps, dps), Const(input), Const(out))
 		dm = mooncake_gradient(lossfn, ps)
 		v = Functors.fmap(x -> randn(rng, size(x)), ps)
 		flat(t) = reduce(vcat, [vec(x) for x in Functors.fleaves(t) if x isa AbstractArray])
@@ -411,5 +413,180 @@ end
 		e, m = check_model(Chain(invariant, WrappedFunction(y -> (y,))), points, randn(rng, 4, 3, 10))
 		@test e < 1e-6
 		@test m < 1e-6
+	end
+	@testset "Rigid motions: exp, log and inverse" begin
+		generator(xi) = [0 -xi[3] xi[2] xi[4]; xi[3] 0 -xi[1] xi[5]; -xi[2] xi[1] 0 xi[6]; 0 0 0 0]
+		for w in (randn(rng, 3), 1e-5 .* randn(rng, 3), 0.05 .* normalize(randn(rng, 3)), 3.0 .* normalize(randn(rng, 3)))
+			xi = vcat(w, randn(rng, 3))
+			P = pose_exp(xi)
+			@test P ≈ exp(generator(xi)) rtol = 1e-12
+			@test pose_log(P) ≈ xi rtol = 1e-10
+			@test pose_inverse(P) * P ≈ I atol = 1e-12
+		end
+		P1 = pose_exp(randn(rng, 6))
+		xi, v = randn(rng, 6), randn(rng, 6)
+		points = randn(rng, 3, 5)
+		homogeneous = vcat(points, ones(1, 5))
+		moved = (P1 * homogeneous)[1:3, :]
+		loss_of(xi, H, Q) = sum(abs2, (pose_exp(xi) * H)[1:3, :] .- Q)
+		loss(xi) = loss_of(xi, homogeneous, moved)
+		reference = central(loss, xi, v)
+		@test relative(dot(enzyme_gradient(loss_of, xi, homogeneous, moved), v), reference) < 1e-6
+		@test relative(dot(mooncake_gradient(loss, xi), v), reference) < 1e-6
+	end
+
+	@testset "ToPose: rigid motions from nine numbers, the gradient" begin
+		x = randn(rng, 9, 5)
+		P, _ = ToPose()(x, (;), (;))
+		@test size(P) == (4, 4, 5)
+		@test all(is_point(Rotations(3), P[1:3, 1:3, j]; atol = 1e-12) for j in 1:5)
+		@test P[1:3, 4, :] == x[7:9, :]
+		@test all(P[4, :, j] == [0, 0, 0, 1] for j in 1:5)
+		targets = stack(pose_exp(randn(rng, 6)) for _ in 1:5)
+		# its own name for the poses: a P assigned in the closure would be the P of the testset, boxed
+		loss_of(x, T) = (poses = first(ToPose()(x, (;), (;))); sum(rotation_angle(poses[1:3, 1:3, :], T[1:3, 1:3, :])) + sum(abs2, poses[1:3, 4, :] .- T[1:3, 4, :]))
+		loss(x) = loss_of(x, targets)
+		v = randn(rng, size(x))
+		reference = central(loss, x, v)
+		@test relative(dot(enzyme_gradient(loss_of, x, targets), v), reference) < 1e-6
+		@test relative(dot(mooncake_gradient(loss, x), v), reference) < 1e-6
+	end
+
+	@testset "RigidMotionLayer: aligning a point cloud that is not centred" begin
+		layer = RigidMotionLayer(; eltype = Float64)
+		ps, st = Lux.setup(rng, layer)
+		points = randn(rng, 3, 20)
+		R0, p0 = rand(rng, Rotations(3)), [1.0, -2.0, 0.5]
+		target = R0 * points .+ p0
+		lossfn(ps) = sum(abs2, first(layer(points, ps, st)) .- target)
+		state = riemannian_setup(layer, ps; eta = 0.05)
+		@test state.rotation.rule isa RiemannianAdam{<:Rotations}
+		@test state.translation.rule isa Optimisers.Adam
+		for _ in 1:1500
+			dps = Enzyme.make_zero(ps)
+			Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+			Optimisers.update!(state, ps, dps)
+		end
+		@test is_point(Rotations(3), ps.rotation; atol = 1e-8)
+		@test ps.rotation ≈ R0 atol = 1e-6
+		@test ps.translation ≈ p0 atol = 1e-6
+		@test pose_matrix(ps)[1:3, :] ≈ hcat(R0, p0) atol = 1e-6
+	end
+
+	@testset "EGNNConv: equivariance under E(3) and the gradient" begin
+		n, B = 5, 3
+		h, x, v, e = randn(rng, 2, n, B), randn(rng, 3, n, B), randn(rng, 3, n, B), randn(rng, 1, n, n, B)
+		model = Chain(EGNNConv(2 => 4; hidden = 8, edge_features = 1, velocity = true, eltype = Float64),
+			EGNNConv(4 => 4; hidden = 8, edge_features = 1, velocity = true, eltype = Float64))
+		ps, st = Lux.setup(rng, model)
+		out, _ = model((h = h, x = x, v = v, e = e), ps, st)
+		@test size(out.h) == (4, n, B)
+		@test size(out.x) == (3, n, B)
+		Q = rand(rng, Rotations(3)) * Diagonal([1, 1, -1])  # a rotation and a reflection
+		s = randn(rng, 3)
+		move(y, shift) = stack(Q * y[:, :, b] .+ shift for b in 1:B)
+		moved, _ = model((h = h, x = move(x, s), v = move(v, 0), e = e), ps, st)
+		@test moved.x ≈ move(out.x, s) rtol = 1e-10
+		@test moved.h ≈ out.h rtol = 1e-10
+		# with an adjacency, a node without neighbours does not move by messages
+		A = [i != j && min(i, j) > 1 for i in 1:n, j in 1:n]
+		alone = EGNNConv(2 => 2; hidden = 8, adjacency = A, eltype = Float64)
+		pa, sa = Lux.setup(rng, alone)
+		@test first(alone((h = h, x = x), pa, sa)).x[:, 1, :] ≈ x[:, 1, :]
+		e1, m1 = check_model(Chain(model, WrappedFunction(y -> (y.x,))), (h = h, x = x, v = v, e = e), randn(rng, 3, n, B))
+		@test e1 < 1e-6
+		@test m1 < 1e-6
+	end
+
+	@testset "ProductEmbedding: distances, the gradient and Riemannian Adam" begin
+		layer = ProductEmbedding(6; hyperbolic = 2, spherical = 2, euclidean = 2)
+		ps, st = Lux.setup(rng, layer)
+		ps = Lux.f64(ps)
+		u = randn(rng, 2, 6)
+		ps = merge(ps, (hyperbolic = vcat(u, sqrt.(1 .+ sum(abs2, u; dims = 1))), spherical = ps.spherical ./ sqrt.(sum(abs2, ps.spherical; dims = 1)), euclidean = randn(rng, 2, 6), scales = [0.3, -0.2]))
+		i, j = [1, 2, 3, 4], [5, 6, 1, 2]
+		d = product_distances(layer, ps, i, j)
+		@test vec(d.hyperbolic) ≈ [exp(0.3) * distance(Hyperbolic(2), ps.hyperbolic[:, a], ps.hyperbolic[:, b]) for (a, b) in zip(i, j)] rtol = 1e-10
+		@test vec(d.spherical) ≈ [exp(-0.2) * distance(Sphere(2), ps.spherical[:, a], ps.spherical[:, b]) for (a, b) in zip(i, j)] rtol = 1e-10
+		@test first(layer((i, j), ps, st)) ≈ vec(sqrt.(d.hyperbolic .^ 2 .+ d.spherical .^ 2 .+ d.euclidean .^ 2)) rtol = 1e-12
+		@test product_curvatures(layer, ps).hyperbolic ≈ -exp(-0.6)
+		manifolds = parameter_manifolds(layer, ps)
+		@test manifolds.hyperbolic isa PowerManifold && manifolds.spherical isa PowerManifold
+		target = rand(rng, 4) .+ 0.5
+		lossfn(ps) = sum(abs2, first(layer((i, j), ps, st)) .- target)
+		dps = Enzyme.make_zero(ps)
+		Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+		dm = mooncake_gradient(lossfn, ps)
+		v = Functors.fmap(x -> randn(rng, size(x)), ps)
+		flat(t) = reduce(vcat, [vec(x) for x in Functors.fleaves(t) if x isa AbstractArray])
+		shift(h) = Functors.fmap((x, dx) -> x .+ h .* dx, ps, v)
+		reference = (lossfn(shift(1e-6)) - lossfn(shift(-1e-6))) / 2e-6
+		@test relative(dot(flat(dps), flat(v)), reference) < 1e-6
+		@test relative(dot(flat(dm), flat(v)), reference) < 1e-6
+		# Riemannian Adam keeps the points on their factors and fits distances a product can hold
+		state = riemannian_setup(layer, ps; eta = 0.01)
+		for _ in 1:3000
+			dps = Enzyme.make_zero(ps)
+			Enzyme.autodiff(Reverse, Const(lossfn), Active, Duplicated(ps, dps))
+			Optimisers.update!(state, ps, dps)
+		end
+		@test lossfn(ps) < 1e-8
+		@test all(is_point(Hyperbolic(2), ps.hyperbolic[:, k]; atol = 1e-8) for k in 1:6)
+		@test all(is_point(Sphere(2), ps.spherical[:, k]; atol = 1e-8) for k in 1:6)
+	end
+
+	@testset "triangle_curvature: trees, cycles and the formula" begin
+		function along(A)
+			n = size(A, 1)
+			D = fill(Inf, n, n)
+			for s in 1:n
+				D[s, s] = 0
+				queue = [s]
+				while !isempty(queue)
+					u = popfirst!(queue)
+					for w in findall(!=(0), A[u, :])
+						D[s, w] == Inf && (D[s, w] = D[s, u] + 1; push!(queue, w))
+					end
+				end
+			end
+			return D
+		end
+		tree = zeros(Int, 15, 15)
+		for k in 2:15
+			tree[k, k ÷ 2] = tree[k ÷ 2, k] = 1
+		end
+		cycle = zeros(Int, 8, 8)
+		for k in 1:8
+			cycle[k, mod1(k + 1, 8)] = cycle[mod1(k + 1, 8), k] = 1
+		end
+		ct, cc = triangle_curvature(along(tree), tree), triangle_curvature(along(cycle), cycle)
+		@test all(x -> isnan(x) || x <= 0, ct) && any(<(0), filter(!isnan, ct))
+		@test isnan(ct[15])  # a leaf has one neighbour
+		@test all(>(0), cc)
+		# the node 2 of a path 1 - 2 - 3 - 4: neighbours 1 and 3, the other node 4
+		path = [abs(i - j) == 1 for i in 1:4, j in 1:4]
+		@test triangle_curvature(along(path), path)[2] ≈ (2^2 + 2^2 / 4 - (3^2 + 1^2) / 2) / (2 * 2)
+	end
+
+	@testset "Flow matching: paths, steps and sampling" begin
+		for M in (Sphere(2), Rotations(3), Torus(2))
+			x0, x1 = uniform_points(rng, M, 20), uniform_points(rng, M, 20)
+			gap(a, b) = M isa Torus ? maximum(abs.(mod.(a .- b .+ pi, 2pi) .- pi)) : maximum(abs.(a .- b))
+			a, _ = flow_path(M, x0, x1, zeros(20))
+			b, _ = flow_path(M, x0, x1, ones(20))
+			@test gap(a, x0) < 1e-12
+			@test gap(b, x1) < 1e-10
+			t = 0.9 .* rand(rng, 20)
+			xt, ut = flow_path(M, x0, x1, t)
+			xh, _ = flow_path(M, x0, x1, t .+ 1e-6)
+			@test gap(flow_step(M, xt, ut, 1e-6), xh) < 1e-11
+			# the field that points to one target carries every point to it
+			target = M isa Rotations ? repeat(x1[:, :, 1:1], 1, 1, 20) : repeat(x1[:, 1:1], 1, 20)
+			field(x, s) = last(flow_path(M, x, target, zeros(20))) ./ (1 - s)
+			@test gap(flow_sample(field, M, x0; steps = 50), target) < 1e-8
+			@test size(flow_features(M, x0), 2) == 20
+		end
+		x, v = uniform_points(rng, Sphere(2), 5), randn(rng, 3, 5)
+		@test maximum(abs.(sum(x .* tangent_projection(Sphere(2), x, v); dims = 1))) < 1e-14
 	end
 end
